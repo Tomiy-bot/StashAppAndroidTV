@@ -94,3 +94,19 @@ All three used the corresponding MediaTek hardware decoder with no rebuffer even
 A separate 70-second automatic H.264 run at 720p averaged 57.6 fps including startup and 59.9 over the final 20 seconds. Media3 delivered 59.94 fps with zero reported drops and no rebuffer events. During a 28.23-second compositor sample including remote camera motion, 1,687 frames were presented at 59.73 fps. Six intervals exceeded 25 ms and the longest was 34.5 ms. This is near source rate after warm-up, with occasional missed refreshes. The player sought while paused to 87 seconds, switched to the right eye at the same position, resumed, and returned to the packed stream paused at 87 seconds. Audio audibility, long-term thermal behavior, other servers and the Cube remain unverified.
 
 A simulated unreachable eye endpoint triggered the production fallback function. The packed Stash stream became ready at 8.4 seconds with pause retained.
+
+## Automatic codec selection and 1080p output
+
+A paired AFTKA ran the same single-eye 1920 × 1920 stream at 12 Mbps using fixed FullHD. SurfaceFlinger confirmed a 1920 × 1080 RGBx output for each codec. The temporary, muted and covered test ran Auto first, then explicit HEVC and H.264. Auto selected the MediaTek AV1 decoder. Each row summarizes 20 two-second GL readings, including startup effects. Media3 dropped zero frames and reported no rebuffer events in these runs.
+
+| Codec | Mean GL fps over 40 s | Final 20 s | Two-second range |
+| --- | ---: | ---: | ---: |
+| AV1 | 53.45 | 59.5 | 34–60 |
+| HEVC | 59.85 | 59.8 | 59–60 |
+| H.264 | 59.85 | 59.9 | 59–60 |
+
+AV1 ran first after the application started. The order and warm-up differ so the table does not isolate codec cost. The automatic codec preference is independent of the rendering resolution. FullHD remains selectable and single-eye Adaptive still starts at 720p.
+
+A 70-second AV1 repeat with panning averaged 57.74 fps including startup and 59.9 over the final 20 seconds. A separate SurfaceFlinger sample during this run measured 59.62 fps over 28.35 seconds, with nine intervals over 25 ms and a longest interval of 35.54 ms. These are near-source rates after warm-up, with occasional missed refreshes. The tests do not establish thermal stability for a full movie.
+
+A fault injection test made only AV1 and HEVC unavailable to the test player. It requested AV1 → HEVC → H.264 and reached ready while paused at 8.4 seconds. Switching to the right eye kept H.264 without restarting the failed codecs. All 57 JVM tests and three companion tests passed.
