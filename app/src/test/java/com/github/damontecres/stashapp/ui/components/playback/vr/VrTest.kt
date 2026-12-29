@@ -17,6 +17,38 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 class VrTest {
+    @Test fun meshOnlyForContinuousViews() {
+        val aspect = 16.0 / 9
+        val view = VrView()
+        assertTrue(view.canInterpolate(aspect))
+        assertTrue(view.copy(pitch = 25.0, yaw = 15.0, right = true, rotation = 90).canInterpolate(aspect))
+        assertFalse(view.copy(horizontal = 360).canInterpolate(aspect))
+        assertFalse(view.copy(pitch = 56.0).canInterpolate(aspect))
+        assertFalse(view.copy(yaw = 48.0).canInterpolate(aspect))
+        assertFalse(view.copy(correction = 5).canInterpolate(aspect))
+        assertFalse(view.copy(projection = Projection.Fisheye).canInterpolate(aspect))
+    }
+
+    @Test fun meshCoversViewportWithoutGaps() {
+        val mesh = SphereMesh()
+        val vertices = mesh.vertices
+        val indices = mesh.indices
+        var area = 0.0
+
+        fun coord(
+            i: Int,
+            axis: Int,
+        ) = vertices[indices[i].toInt() * 2 + axis].toDouble()
+        for (i in 2 until indices.limit()) {
+            val x = coord(i, 0)
+            val y = coord(i, 1)
+            val dx = coord(i - 1, 0) - x
+            val dy = coord(i - 1, 1) - y
+            area += kotlin.math.abs(dx * (coord(i - 2, 1) - y) - dy * (coord(i - 2, 0) - x)) / 2
+        }
+        assertEquals(4.0, area, 1e-6)
+    }
+
     @Test fun detectSilentFrameLoss() {
         assertTrue(projectionBehind(60, 33, 0))
         assertTrue(projectionBehind(60, 52, 0))

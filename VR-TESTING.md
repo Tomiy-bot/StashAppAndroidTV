@@ -64,3 +64,17 @@ Short local 60 fps measurements with the overlay enabled follow. Normal playback
 The MediaTek hardware decoders delivered about 60 fps with zero reported player drops. The HEVC run used approximately 227–233 MiB PSS. AVC at 1080p VR with the overlay disabled reached 37 fps. The large gap persisted without network activity or server encoding. Frame acquisition and projection could not keep up at Full HD. For this device try fixed HD first. Results vary with source and load.
 
 Separate server-local probes verified Quick Sync H.264 with native Stash v0.32 HLS at original UHD, the scaled 4K preset and Full HD. Short synthetic VAAPI tests also succeeded for HEVC and AV1. The probes did not test streaming the same material through the Stick or sustained encoding under load.
+
+## VR180 shader comparison on the first-generation 4K Max
+
+The new path interpolates texture coordinates from 5,335 vertices instead of evaluating two inverse trigonometric functions for every output pixel. The host GLES2 test used an external gradient texture and checked 73,255 rays at five pitch angles against the analytic projection (error below two 8-bit channel values). It also checked eye selection and rotation. The JVM suite now has 54 tests, including projection path selection and mesh coverage.
+
+A temporary Android instrumentation harness used Media3, the app's VR renderer, a fixed 90° view, the overlay enabled, muted audio and a privacy cover. Stash delivered a native 3840×1920 AVC HLS transcode of an 8192×4096 HEVC source. Quick Sync was observed on the server and the Stick used its MediaTek AVC decoder. Android reported an actual 1280×720 surface. Each run sampled 20 two-second renderer readings. These measure new video images acquired by GL, not physical display refresh. The harness used its own player, so its network byte counter was unavailable. The comparison excludes a separate synthetic test over an ADB tunnel that encountered buffering.
+
+| Build | Mean FPS over 40 s | Mean FPS over final 30 s | Player drops |
+| --- | ---: | ---: | ---: |
+| Previous shader (095ed3fb) | 52.0 | 53.8 | 0 |
+| Mesh and dedicated frame callbacks | 54.4 | 55.7 | 0 |
+| Mesh with experimental swap interval and EGL config | 54.7 | 55.7 | 0 |
+
+All three runs delivered about 59.94 fps from Media3 with no rebuffer events. None sustained 60 fps through projection. The experimental EGL changes were discarded because the last 30 seconds showed no additional gain. These are short individual runs, not a thermal soak or a test of every scene. The benchmark forced HD locally and did not change saved user preferences.

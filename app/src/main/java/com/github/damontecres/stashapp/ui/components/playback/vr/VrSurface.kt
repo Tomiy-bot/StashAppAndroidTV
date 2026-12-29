@@ -14,6 +14,7 @@ import android.opengl.GLES20.GL_TEXTURE_MIN_FILTER
 import android.opengl.GLES20.GL_TEXTURE_WRAP_S
 import android.opengl.GLES20.GL_TEXTURE_WRAP_T
 import android.opengl.GLES20.GL_TRIANGLE_STRIP
+import android.opengl.GLES20.GL_UNSIGNED_SHORT
 import android.opengl.GLES20.GL_VERTEX_SHADER
 import android.opengl.GLES20.glAttachShader
 import android.opengl.GLES20.glBindAttribLocation
@@ -21,8 +22,10 @@ import android.opengl.GLES20.glBindTexture
 import android.opengl.GLES20.glCompileShader
 import android.opengl.GLES20.glCreateProgram
 import android.opengl.GLES20.glCreateShader
+import android.opengl.GLES20.glDeleteProgram
 import android.opengl.GLES20.glDeleteShader
 import android.opengl.GLES20.glDrawArrays
+import android.opengl.GLES20.glDrawElements
 import android.opengl.GLES20.glEnableVertexAttribArray
 import android.opengl.GLES20.glGenTextures
 import android.opengl.GLES20.glGetProgramInfoLog
@@ -42,6 +45,9 @@ import android.opengl.GLES20.glUseProgram
 import android.opengl.GLES20.glVertexAttribPointer
 import android.opengl.GLES20.glViewport
 import android.opengl.GLSurfaceView
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Process
 import android.view.Surface
 import androidx.media3.exoplayer.ExoPlayer
 import java.nio.ByteBuffer
@@ -113,22 +119,34 @@ void main() {
 }
 """
 
-private fun linkProgram(): Int {
+private fun linkProgram(
+    vertex: String,
+    fragment: String,
+): Int {
     val program = glCreateProgram()
     val status = IntArray(1)
-    for ((type, source) in listOf(GL_VERTEX_SHADER to VERTEX, GL_FRAGMENT_SHADER to FRAGMENT)) {
+    for ((type, source) in listOf(GL_VERTEX_SHADER to vertex, GL_FRAGMENT_SHADER to fragment)) {
         val shader = glCreateShader(type)
         glShaderSource(shader, source)
         glCompileShader(shader)
         glGetShaderiv(shader, GL_COMPILE_STATUS, status, 0)
-        check(status[0] != 0) { glGetShaderInfoLog(shader) }
+        if (status[0] == 0) {
+            val message = glGetShaderInfoLog(shader)
+            glDeleteShader(shader)
+            glDeleteProgram(program)
+            error(message)
+        }
         glAttachShader(program, shader)
         glDeleteShader(shader)
     }
     glBindAttribLocation(program, 0, "position")
     glLinkProgram(program)
     glGetProgramiv(program, GL_LINK_STATUS, status, 0)
-    check(status[0] != 0) { glGetProgramInfoLog(program) }
+    if (status[0] == 0) {
+        val message = glGetProgramInfoLog(program)
+        glDeleteProgram(program)
+        error(message)
+    }
     return program
 }
 
@@ -146,16 +164,32 @@ internal class VrSurface(
             .order(ByteOrder.nativeOrder())
             .asFloatBuffer()
             .apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)).rewind() }
+
+    // The default SurfaceTexture callback uses the main Looper, where TV focus
+    // and Compose work can hold the notification past the next 16 ms frame.
+    private val callbacks = HandlerThread("VrFrames", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
+    private val handler = Handler(callbacks.looper)
     private val pending = AtomicBoolean()
 
     // Count new images actually latched, excluding redraws of the paused frame.
     val images = AtomicInteger()
     val skipped = AtomicInteger()
     private val matrix = FloatArray(16)
-    private var program = 0
+
+    private class Pass(
+        val program: Int,
+    ) {
+        val locations =
+            listOf("transform", "eye", "camera", "size", "coverage", "lens", "turn", "margin", "projection")
+                .associateWith { glGetUniformLocation(program, it) }
+    }
+
+    private lateinit var exact: Pass
+    private var fast: Pass? = null
+    private val mesh by lazy { SphereMesh() }
+    private var active: Pass? = null
     private var hasFrame = false
     private var aspect = 16.0 / 9
-    private var locations = emptyMap<String, Int>()
     private var input: SurfaceTexture? = null
     private var output: Surface? = null
 
@@ -194,6 +228,7 @@ internal class VrSurface(
     fun close() {
         if (closed) return
         closed = true
+        callbacks.quitSafely()
         output?.let {
             if (!player.isReleased) player.clearVideoSurface(it)
             it.release()
@@ -219,13 +254,17 @@ internal class VrSurface(
     ) {
         if (closed) return
         try {
-            program = linkProgram()
-            glUseProgram(program)
-            locations =
-                listOf("transform", "eye", "camera", "size", "coverage", "lens", "turn", "margin", "projection")
-                    .associateWith { glGetUniformLocation(program, it) }
+            Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
+            exact = Pass(linkProgram(VERTEX, FRAGMENT))
+            fast =
+                try {
+                    Pass(linkProgram(SPHERE_VERTEX, SPHERE_FRAGMENT))
+                } catch (e: IllegalStateException) {
+                    timber.log.Timber.w(e, "Using per-pixel VR projection")
+                    null
+                }
+            active = null
             glEnableVertexAttribArray(0)
-            glVertexAttribPointer(0, 2, GL_FLOAT, false, 0, vertices)
             val texture = IntArray(1)
             glGenTextures(1, texture, 0)
             glBindTexture(GL_TEXTURE_EXTERNAL_OES, texture[0])
@@ -238,11 +277,12 @@ internal class VrSurface(
             input = next
             hasFrame = false
             pending.set(false)
-            next.setOnFrameAvailableListener {
+            previous?.setOnFrameAvailableListener(null)
+            next.setOnFrameAvailableListener({
                 if (!closed) {
                     if (pending.getAndSet(true)) skipped.incrementAndGet() else requestRender()
                 }
-            }
+            }, handler)
             post {
                 if (!closed && !player.isReleased) {
                     val old = output
@@ -287,7 +327,14 @@ internal class VrSurface(
         }
         if (!hasFrame) return
         val v = camera
-        val s = locations
+        val pass = fast?.takeIf { v.canInterpolate(aspect) } ?: exact
+        val interpolate = pass === fast
+        if (active !== pass) {
+            glUseProgram(pass.program)
+            glVertexAttribPointer(0, 2, GL_FLOAT, false, 0, if (interpolate) mesh.vertices else vertices)
+            active = pass
+        }
+        val s = pass.locations
 
         fun pair(
             name: String,
@@ -302,9 +349,17 @@ internal class VrSurface(
         val h = sourceHeight
         glUniformMatrix4fv(s.getValue("transform"), 1, false, matrix, 0)
         glUniform4fv(s.getValue("eye"), 1, region, 0)
+        pair("margin", .5 / (w * region[2]), .5 / (h * region[3]))
+        pair("turn", cos(r), sin(r))
+        val t = v.tangent(aspect)
+        if (interpolate) {
+            glUniform4f(s.getValue("camera"), a.toFloat(), 0f, cos(b).toFloat(), sin(b).toFloat())
+            pair("size", t, t / aspect)
+            glDrawElements(GL_TRIANGLE_STRIP, mesh.indices.limit(), GL_UNSIGNED_SHORT, mesh.indices)
+            return
+        }
         glUniform4f(s.getValue("camera"), cos(a).toFloat(), sin(a).toFloat(), cos(b).toFloat(), sin(b).toFloat())
         glUniform1i(s.getValue("projection"), v.projection.ordinal)
-        pair("margin", .5 / (w * region[2]), .5 / (h * region[3]))
         pair(
             "coverage",
             Math.toRadians(
@@ -319,8 +374,6 @@ internal class VrSurface(
             Math.toRadians(v.vertical.toDouble()),
         )
         pair("lens", v.correction / 100.0, 0.0)
-        pair("turn", cos(r), sin(r))
-        val t = v.tangent(aspect)
         if (v.projection == Projection.Flat) {
             val fit = aspect / v.eyeAspect(w.toDouble() / h)
             pair("size", .5 * t * max(1.0, fit), .5 * t * max(1.0, 1 / fit))

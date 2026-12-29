@@ -46,7 +46,7 @@ Scene labels, file basenames, tags, dimensions, stereo mode and Media3 projectio
 
 ## Playback and performance
 
-Media3 continues to own the media items, audio clock, captions, speed, seeking and tracking. Its [spherical view](https://developer.android.com/reference/androidx/media3/exoplayer/video/spherical/SphericalGLSurfaceView) uses touch and sensor orientation. This renderer instead uses a remote-driven camera and an external OES texture from a SurfaceTexture. A fragment shader rotates a perspective ray, maps it to the source projection, selects one eye and applies the decoder texture transform. It draws on a new frame or camera update. There is no CPU readback in playback.
+Media3 continues to own the media items, audio clock, captions, speed, seeking and tracking. Its [spherical view](https://developer.android.com/reference/androidx/media3/exoplayer/video/spherical/SphericalGLSurfaceView) uses touch and sensor orientation. This renderer instead uses a remote-driven camera and an external OES texture from a SurfaceTexture. For standard 180° × 180° spherical video, a vertex shader maps a 96 × 54 grid of cells to the selected eye and applies the decoder texture transform. The fragment shader samples the interpolated texture coordinates. Near the poles, at extreme fields of view, with lens correction, on incompatible shader implementations and for other projections, the renderer calculates each ray per pixel. It draws on a new frame or camera update. There is no CPU readback in playback.
 
 ### Live performance overlay
 
