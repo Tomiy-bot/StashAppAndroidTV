@@ -29,6 +29,40 @@ class EyeTests(unittest.TestCase):
         self.assertEqual(3, manifest.count("#EXTINF:"))
         self.assertTrue(manifest.endswith("#EXT-X-ENDLIST\n"))
 
+    def test_cache_range(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        s = Stream.__new__(Stream)
+        s.step, s.duration, s.wanted = 2.002, 13.5, 5
+        with TemporaryDirectory() as root:
+            s.root = Path(root)
+            for name in ("1.m4s", "4.m4s", "5.m4s.tmp", "6.m4s"):
+                (s.root / name).touch()
+            self.assertIsNone(s.cache_range())
+            (s.root / "5.m4s").touch()
+            self.assertEqual(s.cache_range(), {"startMs": 8008, "endMs": 13500})
+            (s.root / "6.m4s").unlink()
+            self.assertEqual(s.cache_range(), {"startMs": 8008, "endMs": 12012})
+
+    def test_poll_cannot_change_active_stream(self):
+        from unittest.mock import Mock, patch
+        from eye import Handler
+        stream = Mock(key=("42", "left", "av1"))
+        stream.cache_range.return_value = {"startMs": 0, "endMs": 240000}
+        handler = Mock(headers={"X-VR-Key": "test"})
+        with patch("eye.current", stream), patch("eye.KEY", "test", create=True):
+            handler.path = "/eye/42/left/av1/cache.json"
+            Handler.do_GET(handler)
+            handler.reply.assert_called_with("application/json", b'{"startMs": 0, "endMs": 240000}')
+            handler.path = "/eye/42/right/av1/cache.json"
+            Handler.do_GET(handler)
+            handler.reply.assert_called_with("application/json", b"null")
+            handler.headers = {}
+            Handler.do_GET(handler)
+            handler.send_error.assert_called_once_with(403)
+            stream.fetch.assert_not_called()
+            stream.stop.assert_not_called()
+
     def test_seek_window(self):
         import json
         import signal

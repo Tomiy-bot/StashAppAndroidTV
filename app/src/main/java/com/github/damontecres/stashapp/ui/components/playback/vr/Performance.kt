@@ -162,14 +162,19 @@ internal fun Monitor(
                 }
             val gl = if (enabled) "${session.actualHeight}p • ${session.fps} fps • ~$missed missed" else "Standard surface"
             session.statistics =
-                listOf(
+                listOfNotNull(
                     "${tag.eye?.let { "Single eye • ${it.codec} • ${if (it.right) "R" else "L"}" } ?: streamDescription(
                         tag.streamDecision,
                     )}   |   $status",
                     "File   $source",
                     "Input   $codec ${size.width}×${size.height} • $fps fps$bitrate",
                     "Network   $transfer Mb/s • last 2 s",
-                    "Buffer   ${decimal(buffered / 1000.0)} s • ${network.stalls} buffering events",
+                    "Player buffer   ${decimal(buffered / 1000.0)} s • ${network.stalls} buffering events",
+                    session.cache?.let {
+                        "Server RAM   ${timeLabel(
+                            it.ahead(player.currentPosition),
+                        )} ahead • ${timeLabel(it.startMs)} – ${timeLabel(it.endMs)}"
+                    },
                     "Player   $decoded fps • $lost dropped / 2 s",
                     "Output   $gl",
                 ).joinToString("\n")

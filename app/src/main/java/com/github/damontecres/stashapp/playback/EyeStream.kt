@@ -7,7 +7,14 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.ResolvingDataSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 
 enum class EyeCodec { Off, Auto, AV1, HEVC, H264 }
 
@@ -34,6 +41,21 @@ data class EyeStream(
     fun url(): String {
         val side = if (right) "right" else "left"
         return "$endpoint/$side/${codec.name.lowercase()}/index.m3u8"
+    }
+}
+
+@Serializable
+internal data class EyeCache(
+    val startMs: Long,
+    val endMs: Long,
+) {
+    fun ahead(position: Long): Long = if (position in startMs until endMs) endMs - position else 0
+
+    companion object {
+        fun parse(body: String): EyeCache? =
+            runCatching { Json.decodeFromString<EyeCache?>(body) }
+                .getOrNull()
+                ?.takeIf { it.startMs >= 0 && it.endMs > it.startMs && it.endMs <= 86400000 }
     }
 }
 
@@ -65,6 +87,28 @@ internal class EyeServer private constructor(
                 spec.withAdditionalHeaders(mapOf("X-VR-Key" to secret))
             } else {
                 spec
+            }
+        }
+
+    suspend fun cache(stream: EyeStream): EyeCache? =
+        withContext(Dispatchers.IO) {
+            val url = stream.url().substringBeforeLast('/') + "/cache.json"
+            if (!url.startsWith("http://$host:19998/eye/")) return@withContext null
+            try {
+                val connection = URL(url).openConnection() as HttpURLConnection
+                try {
+                    connection.instanceFollowRedirects = false
+                    connection.useCaches = false
+                    connection.connectTimeout = 1200
+                    connection.readTimeout = 1200
+                    connection.setRequestProperty("X-VR-Key", secret)
+                    if (connection.responseCode != 200 || connection.contentLength !in 1..256) return@withContext null
+                    connection.inputStream.bufferedReader().use { EyeCache.parse(it.readText()) }
+                } finally {
+                    connection.disconnect()
+                }
+            } catch (_: IOException) {
+                null
             }
         }
 

@@ -7,6 +7,16 @@ import org.junit.Test
 import org.mockito.kotlin.mock
 
 class EyeStreamTest {
+    @Test fun cacheOnlyCountsContiguousTimeAhead() {
+        val window = requireNotNull(EyeCache.parse("""{"startMs":30000,"endMs":300000}"""))
+        assertEquals(240000L, window.ahead(60000))
+        assertEquals(0L, window.ahead(29000))
+        assertEquals(0L, window.ahead(300000))
+        assertNull(EyeCache.parse("null"))
+        assertNull(EyeCache.parse("error"))
+        assertNull(EyeCache.parse("""{"startMs":50,"endMs":20}"""))
+    }
+
     @Test fun autoOrderIsFinite() {
         val preferred = EyeCodec.Auto
         val first = EyeStream(mock<MediaItem>(), preferred, preferred.candidates(), false, "http://example.test/eye/7")

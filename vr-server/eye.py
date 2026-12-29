@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 BASE = os.environ.get("STASH_URL", "").rstrip("/")
-ROUTE = re.compile(r"/eye/([0-9]{1,12})/(left|right)/(h264|hevc|av1)/(index\.m3u8|init\.mp4|[0-9]{1,7}\.m4s)")
+ROUTE = re.compile(r"/eye/([0-9]{1,12})/(left|right)/(h264|hevc|av1)/(index\.m3u8|cache\.json|init\.mp4|[0-9]{1,7}\.m4s)")
 # The TV requests segments ahead of its playhead. Allow for that lead on rewind.
 EXTRA_SECONDS = 300
 PLAYER_LEAD_SECONDS = 60
@@ -108,6 +108,20 @@ class Stream:
                      "-start_number", str(index), "-hls_segment_filename", "%d.m4s", "local.m3u8"])
         self.proc = subprocess.Popen(args, cwd=self.root, stderr=subprocess.DEVNULL)
 
+    def cache_range(self):
+        # FFmpeg atomically renames completed fragments. Never count .tmp or
+        # report a gap as seekable, even while a cold seek changes the window.
+        ready = {int(p.stem) for p in self.root.glob("*.m4s") if p.stem.isdecimal()}
+        if self.wanted not in ready:
+            return None
+        first = last = self.wanted
+        while first - 1 in ready:
+            first -= 1
+        while last + 1 in ready:
+            last += 1
+        return {"startMs": round(first * self.step * 1000),
+                "endMs": round(min(self.duration, (last + 1) * self.step) * 1000)}
+
     def throttle(self):
         if self.proc is None or self.proc.poll() is not None:
             return
@@ -167,6 +181,17 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         key = match.groups()[:3]
+        if match[4] == "cache.json":
+            # Never start, replace or keep an encoder alive for UI polling.
+            if not LOCK.acquire(timeout=.15):
+                self.send_error(503)
+                return
+            try:
+                window = current.cache_range() if current and current.key == key else None
+            finally:
+                LOCK.release()
+            self.reply("application/json", json.dumps(window).encode())
+            return
         with LOCK:
             try:
                 if current is None or current.key != key:
@@ -181,6 +206,9 @@ class Handler(BaseHTTPRequestHandler):
                     current = None
                 self.send_error(503)
                 return
+        self.reply(mime, data)
+
+    def reply(self, mime, data):
         self.send_response(200)
         self.send_header("Content-Type", mime)
         self.send_header("Cache-Control", "no-store")

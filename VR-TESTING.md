@@ -155,3 +155,7 @@ The graded 128 × 72 mesh passed a host GLES2 gradient test of 893,711 rays at 6
 ### VR timeline thumbnails
 
 On the AFTKA, a 1440 × 720 synthetic sheet used 160 × 80 stereo tiles in the first and last grid cells. Pixel checks on the synthetic test window verified the first left-eye tile, the last left-eye tile and the last right-eye tile. Scrubbing from 1.3 to 11.3 seconds held playback at 1.3 seconds until OK. The focused remote test also passed cancellation and auto-hide. The device test supplied synthetic cue data directly. Real Stash VTT metadata was checked separately without displaying private images. JVM tests cover exact cue boundaries, the duration endpoint, mono, swapped eyes, top-bottom and missing cues.
+
+### Server RAM progress
+
+On the Stick, a synthetic interval from 1 to 11 seconds on a 12-second clip produced the turquoise timeline strip. Pixel checks, thumbnails, cancellation, paused seek and auto-hide passed. A separate paired AV1 test could not initialize the first scene. A second scene returned HTTP 200 and reported cache endpoints of 2.002 and 12.012 seconds five seconds apart. The wrong eye returned no interval. The test did not wait for a full five-minute cache. Server tests cover incomplete fragments, gaps, authentication and isolation from other streams. Client tests check time ahead, invalid ranges and missing data.

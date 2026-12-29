@@ -144,6 +144,8 @@ internal fun TransportBar(
             delay(300)
         }
     }
+    val cache = session.cache
+    val cacheColor = Color(0xFF55E6CD)
     val target = session.preview
     val hint =
         when {
@@ -160,6 +162,20 @@ internal fun TransportBar(
                 ).padding(start = 44.dp, end = 44.dp, top = 46.dp, bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (session.extracted) {
+                val server = cache?.let { "Server RAM   ${timeLabel(it.ahead(position))} ahead" } ?: "Server RAM   —"
+                Row(
+                    Modifier.background(Color.Black.copy(alpha = .8f), CircleShape).padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    Text(server, color = cacheColor, style = type.bodyMedium)
+                    Text(
+                        "Fire TV   ${timeLabel((buffered - position).coerceAtLeast(0))} ahead",
+                        color = Color.White,
+                        style = type.bodyMedium,
+                    )
+                }
+            }
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Bottom,
@@ -193,6 +209,10 @@ internal fun TransportBar(
                             length: Float,
                             color: Color,
                         ) = drawLine(color, Offset(0f, y), Offset(length, y), thickness, StrokeCap.Round)
+                        cache?.let {
+                            val lane = y + 13.dp.toPx()
+                            drawLine(cacheColor, Offset(x(it.startMs), lane), Offset(x(it.endMs), lane), 4.dp.toPx(), StrokeCap.Round)
+                        }
                         track(size.width, Color.White.copy(alpha = .24f))
                         track(x(buffered), Color.White.copy(alpha = .46f))
                         track(x(position), colors.primary)

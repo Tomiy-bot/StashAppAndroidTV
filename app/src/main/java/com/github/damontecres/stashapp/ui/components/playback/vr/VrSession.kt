@@ -19,10 +19,12 @@ import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
+import com.github.damontecres.stashapp.playback.EyeCache
 import com.github.damontecres.stashapp.playback.EyeCodec
 import com.github.damontecres.stashapp.playback.EyeServer
 import com.github.damontecres.stashapp.playback.selectEye
@@ -69,6 +71,7 @@ internal class VrSession(
     var bookmark by mutableStateOf(saved?.bookmark)
     var mode by mutableStateOf(initialMode(prefs.detection, null, saved?.enabled))
     var paired = false
+    var cache by mutableStateOf<EyeCache?>(null)
     var extracted by mutableStateOf(false)
     var eyeBlocked by mutableStateOf(false)
     var action by mutableStateOf(Transport.Play)
@@ -353,6 +356,18 @@ internal fun rememberVr(
         if (companion == null) return@LaunchedEffect
         if (codec != EyeCodec.Off) delay(450)
         if (!player.isReleased && !session.eyeBlocked) player.selectEye(companion, scene.id, codec, right)
+    }
+    val showCache = session.mode == Mode.Controls || session.prefs.performance
+    LaunchedEffect(session, owner, companion, tag.eye, showCache) {
+        session.cache = null
+        val eye = tag.eye ?: return@LaunchedEffect
+        if (companion == null || !showCache) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (!player.isReleased) {
+                session.cache = companion.cache(eye)
+                delay(2000)
+            }
+        }
     }
     Monitor(session, state)
     BackHandler(session.controlling) { session.back() }
