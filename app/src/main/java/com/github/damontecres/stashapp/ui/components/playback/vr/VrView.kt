@@ -138,7 +138,8 @@ fun detect(
     val half = has("(VR)?180(D|DEG|LR|TB|SBS)?")
     val fish = has("(DUAL)?FISHEYE|MKX200")
     val dual = fish && has("DUAL(FISHEYE)?")
-    val vr = has("VR|VR180|VR360|VRVIDEO") || spherical || fish
+    val virtualReality = tokens.zipWithNext().any { (a, b) -> a == "VIRTUAL" && b == "REALITY" }
+    val vr = virtualReality || has("VR|VR180|VR360|VRVIDEO") || spherical || fish
     val packing =
         stereo ?: when {
             has("MONO|2D") || dual -> Packing.Mono
@@ -162,7 +163,7 @@ fun detect(
         }
     return Guess(
         VrView(projection, packing, if (sphere360) 360 else 180, swap = has("RL|BT")),
-        !fish && (spherical || has("VR180|VR360") || ((half || full) && layout)),
+        !fish && (spherical || has("VR180|VR360") || ((half || full) && (layout || vr))),
     )
 }
 

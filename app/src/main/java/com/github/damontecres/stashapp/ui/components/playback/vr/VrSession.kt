@@ -85,6 +85,8 @@ internal class VrSession(
     var surface: VrSurface? = null
     var motion = Motion()
     var running by mutableStateOf(false)
+    var surfaceAttempt by mutableIntStateOf(0)
+        private set
     private var modified = false
     private var suggested: Guess? = null
     val enabled get() = mode == Mode.Camera || mode == Mode.Controls || mode == Mode.Menu || mode == Mode.Viewing
@@ -93,7 +95,7 @@ internal class VrSession(
     val aspect get() = (height * 16 / 9).toDouble() / height
 
     fun suggest(guess: Guess) {
-        if (modified || saved != null || prefs.detection == Detection.Off) return
+        if (enabled || modified || saved != null || prefs.detection == Detection.Off) return
         if (suggested != null && (mode == Mode.Normal || suggested == guess)) return
         suggested = guess
         view = guess.view.copy(fov = prefs.fov, right = prefs.right)
@@ -111,9 +113,23 @@ internal class VrSession(
     }
 
     fun choose(next: Mode) {
+        if (!enabled) surfaceAttempt = 0
         modified = true
         change(next)
         persist()
+    }
+
+    fun surfaceFailed(): Boolean {
+        if (!enabled) return false
+        if (surfaceAttempt == 0) {
+            surfaceAttempt++
+            return true
+        }
+        // Keep the camera and VR preference for the next playback attempt.
+        persist()
+        modified = false
+        change(Mode.Normal)
+        return false
     }
 
     fun persist() {
@@ -128,7 +144,7 @@ internal class VrSession(
     fun back() {
         when (mode) {
             Mode.Prompt -> {
-                choose(Mode.Normal)
+                change(Mode.Normal)
             }
 
             Mode.Controls -> {
@@ -374,11 +390,11 @@ internal fun VrVideo(
     LaunchedEffect(session, height) {
         session.actualHeight = height
     }
-    key(session) {
+    key(session, session.surfaceAttempt) {
         AndroidView(
             factory = { context ->
                 VrSurface(context, player) {
-                    session.choose(Mode.Normal)
+                    if (session.surfaceFailed()) return@VrSurface
                     android.widget.Toast
                         .makeText(context, "VR rendering unavailable", android.widget.Toast.LENGTH_LONG)
                         .show()
@@ -387,7 +403,7 @@ internal fun VrVideo(
             modifier = modifier,
             onRelease = {
                 it.close()
-                session.surface = null
+                if (session.surface === it) session.surface = null
             },
             update = { it.update(session.view.forDecodedFrame(session.extracted), height, session.size.width, session.size.height) },
         )

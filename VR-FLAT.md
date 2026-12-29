@@ -32,7 +32,7 @@ The playback bar shows elapsed time, total duration, played and buffered progres
 
 Select **VR settings** on the bar for the full panel, including on remotes without Menu. Adjust **Zoom** with left/right. **Reset view** centers the camera and returns zoom to 100%. **Save current view** creates a bookmark independent of the last position. **Restore saved view** recalls it. Back from the panel or 12 seconds of inactivity returns to the camera. **Disable VR • Normal playback** restores the ordinary player surface and remembers that choice for this scene.
 
-Detection defaults to Ask. Off disables prompts and automatic activation. Auto enables strong matches and asks on ambiguous ones. Ignoring a prompt leaves the movie alone. Manual choices and the last camera view are stored locally by server URL and scene ID. The default eye and horizontal field of view apply to new scenes. Sensitivity, inverted vertical movement, detection and quality apply across servers. Use the scene controls to override the defaults.
+Detection defaults to Ask. Off disables prompts and automatic activation. Auto enables strong matches and asks on ambiguous ones. Auto recognizes Virtual Reality with 180° or 360° tags. Back or a timeout dismisses the prompt for this session. A rendering failure retries the VR surface once and preserves the saved view even if playback has to continue in the ordinary player. Manual choices and the last camera view are stored locally by server URL and scene ID. The default eye and horizontal field of view apply to new scenes. Sensitivity, inverted vertical movement, detection and quality apply across servers. Use the scene controls to override the defaults.
 
 ## Format guide
 

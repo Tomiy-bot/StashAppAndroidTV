@@ -185,6 +185,33 @@ class VrTest {
         assertEquals(Mode.Normal, initialMode(Detection.Off, detect("VR180", 2.0), true))
     }
 
+    @Test fun keepVrThroughMetadataAndSurfaceChanges() {
+        val data = mutableMapOf<String, String>()
+        val store = VrStore(data::get) { k, v -> data[k] = v }
+        store.defaults(Defaults(detection = Detection.Auto))
+        val player = mock<ExoPlayer> { on { videoSize }.thenReturn(VideoSize(3840, 1920)) }
+        val s = VrSession(player, store, "host|42")
+        s.suggest(detect("Virtual Reality 180°", 2.0)!!)
+        assertEquals(Mode.Camera, s.mode)
+        assertEquals(Packing.SBS, s.view.packing)
+        s.view = s.view.copy(yaw = 17.0)
+        s.suggest(detect("VR", 2.0)!!)
+        assertEquals(Mode.Camera, s.mode)
+        assertTrue(s.surfaceFailed())
+        assertTrue(s.enabled)
+        assertFalse(s.surfaceFailed())
+        assertFalse(s.enabled)
+        s.persist()
+        val restored = VrSession(player, store, "host|42")
+        assertEquals(Mode.Camera, restored.mode)
+        assertEquals(17.0, restored.view.yaw, 0.0)
+        val other = VrSession(player, store, "host|43")
+        other.suggest(detect("VR", 2.0)!!)
+        other.back()
+        other.persist()
+        assertNull(store.load("host|43"))
+    }
+
     @Test fun remoteAndSceneRestore() {
         val data = mutableMapOf<String, String>()
         val store = VrStore(data::get) { k, v -> data[k] = v }
