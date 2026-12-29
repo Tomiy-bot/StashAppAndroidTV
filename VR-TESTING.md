@@ -130,3 +130,7 @@ A 70-second AV1 repeat without live compositor polling averaged 53.77 fps, with 
 ## On-screen VR transport controls
 
 The AFTKA test used a local synthetic 12-second AVC calibration clip, the production VR panel and an isolated focused Compose window. In the initial overlay harness some injected keys did not reach the controls. The focused run used Android D-pad events and confirmed UHD Auto defaults, 2160p rendering, OK to open, pause, timeline preview at 11.3 seconds while the player remained at 1.3 seconds, OK to seek while paused, Back to cancel the next preview, resume, opening VR settings, return to camera and 10-second auto-hide. The test did not exercise the entire library navigation flow or physical remote hardware. JVM tests also cover hold acceleration, clamping, time labels and direct seek dispatch.
+
+### VR session recovery on AFTKA
+
+An injected surface failure during synthetic AVC playback left the replacement Android view without a texture for three seconds. Recreating EGL in the existing view delivered frames by the first 250 ms sample. The 2160p target, paused seek from 1.3 to 11.3 seconds, cancel, resume, menu and return to camera after timeout passed with injected keys. This isolates rendering recovery and does not establish what originally disabled VR for a scene or test AV1 network recovery.

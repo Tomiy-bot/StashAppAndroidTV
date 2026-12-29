@@ -390,7 +390,16 @@ internal fun VrVideo(
     LaunchedEffect(session, height) {
         session.actualHeight = height
     }
-    key(session, session.surfaceAttempt) {
+    LaunchedEffect(session, session.surfaceAttempt) {
+        if (session.surfaceAttempt > 0) {
+            // Recreate EGL in place. Fire OS may never initialize a second UHD surface in the same frame.
+            session.surface?.apply {
+                onPause()
+                onResume()
+            }
+        }
+    }
+    key(session) {
         AndroidView(
             factory = { context ->
                 VrSurface(context, player) {
