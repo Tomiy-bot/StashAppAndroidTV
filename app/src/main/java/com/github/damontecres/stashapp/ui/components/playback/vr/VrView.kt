@@ -1,5 +1,6 @@
 package com.github.damontecres.stashapp.ui.components.playback.vr
 
+import com.github.damontecres.stashapp.playback.EyeCodec
 import kotlinx.serialization.Serializable
 import kotlin.math.PI
 import kotlin.math.abs
@@ -34,6 +35,7 @@ enum class Mode { Normal, Prompt, Camera, Menu, Viewing }
 @Serializable
 data class Defaults(
     val performance: Boolean = true,
+    val eyeCodec: EyeCodec = EyeCodec.H264,
     val detection: Detection = Detection.Ask,
     val sensitivity: Int = 3,
     val inverted: Boolean = false,
@@ -202,3 +204,7 @@ class Motion {
             ).bounded(aspect)
     }
 }
+
+internal fun VrView.singleEyeEligible() = wide && projection == Projection.Sphere && horizontal == 180
+
+internal fun VrView.forDecodedFrame(extracted: Boolean) = if (extracted) copy(packing = Packing.Mono, right = false, swap = false) else this

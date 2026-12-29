@@ -325,6 +325,8 @@ abstract class PlaylistFragment<T : Query.Data, D : StashData, C : Query.Data> :
     data class MediaItemTag(
         val item: Scene,
         val streamDecision: StreamDecision,
+        val eye: EyeStream? = null,
+        val eyeFailed: Boolean = false,
     )
 
     companion object {

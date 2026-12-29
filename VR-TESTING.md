@@ -78,3 +78,19 @@ A temporary Android instrumentation harness used Media3, the app's VR renderer, 
 | Mesh with experimental swap interval and EGL config | 54.7 | 55.7 | 0 |
 
 All three runs delivered about 59.94 fps from Media3 with no rebuffer events. None sustained 60 fps through projection. The experimental EGL changes were discarded because the last 30 seconds showed no additional gain. These are short individual runs, not a thermal soak or a test of every scene. The benchmark forced HD locally and did not change saved user preferences.
+
+## Paired Quick Sync single-eye benchmark
+
+The AFTKA received one 1920 × 1920 eye from the same 8192 × 4096 HEVC test source. This preserves the eye resolution of a 3840 × 1920 SBS transcode with half the decoded pixels. The server used Intel GPU crop, scaling and 12 Mbps encoding. A synthetic left-black/right-white GPU crop test produced mean luma 16 and 235 respectively. A temporary muted and covered Media3 test exercised hardware decoding, the production eye selector and VR renderer at 1280 × 720. No private media was added to the checkout.
+
+| Codec | Mean GL fps over 40 s | Final 20 s | Range of two-second samples | Media3 drops |
+| --- | ---: | ---: | ---: | ---: |
+| H.264 | 59.7 | 59.7 | 58–60 | 0 |
+| HEVC | 56.1 | 59.9 | 40–60 | 0 |
+| AV1 | 59.4 | 59.2 | 56–60 | 0 |
+
+All three used the corresponding MediaTek hardware decoder with no rebuffer events in these runs. Independent SurfaceFlinger samples during playback measured 59.74, 59.94 and 59.65 fps respectively over about ten seconds each. The runs were sequential and include different warm-up costs. Small differences between encoders are inconclusive. The comparison with packed playback used the same source, but also changed the HLS implementation and bitrate. H.264 is the conservative default for compatibility.
+
+A separate 70-second automatic H.264 run at 720p averaged 57.6 fps including startup and 59.9 over the final 20 seconds. Media3 delivered 59.94 fps with zero reported drops and no rebuffer events. During a 28.23-second compositor sample including remote camera motion, 1,687 frames were presented at 59.73 fps. Six intervals exceeded 25 ms and the longest was 34.5 ms. This is near source rate after warm-up, with occasional missed refreshes. The player sought while paused to 87 seconds, switched to the right eye at the same position, resumed, and returned to the packed stream paused at 87 seconds. Audio audibility, long-term thermal behavior, other servers and the Cube remain unverified.
+
+A simulated unreachable eye endpoint triggered the production fallback function. The packed Stash stream became ready at 8.4 seconds with pause retained.

@@ -1,0 +1,34 @@
+# Optional Quick Sync companion for VR180
+
+This is a LAN-only, single-player service for the paired debug APK. It reads a numeric scene ID from the TV, fetches the direct stream from Stash over HTTP, decodes on Intel Quick Sync and uses vpp_qsv to select the requested half before encoding it as fragmented MP4 HLS. The packed reference frame fits inside 3840 × 2160 without enlargement. A 2:1 8K source becomes one 1920 × 1920 eye. Audio uses the first audio track, AAC stereo. The player retains external Stash captions. Changing eyes starts another encode at the playback position.
+
+## Requirements
+
+- A trusted private IPv4 LAN, a stable IP for the TV and no external forwarding of TCP 19998. HTTP carries the pairing header and video in cleartext. Use only where this is acceptable.
+- Stash on port 9998 providing direct HTTP playback to the container without a login. This version does not handle authenticated upstream streams. Keep authentication enabled if required and use ordinary Stash playback instead.
+- Docker, OpenSSL and an existing hardware-enabled Stash container with Python 3, FFmpeg and ffprobe. The example uses its existing image ID with a different entrypoint, UID 99 and GID 100. The GPU render node must be accessible. Tested with Jellyfin FFmpeg 7.1.4 and an Intel Arc A310.
+- One active stream. Starting another replaces the encoder. Source frame rates from 1 through 61 fps and durations up to 24 hours are accepted. Variable rates are converted to a constant average. Seeking can require a new encoder startup. HDR fidelity and alternate audio tracks are unverified.
+
+## Install
+
+Copy eye.py and deploy.sh to a new persistent directory on the Docker host. In that directory run the following, substituting your actual addresses.
+
+```sh
+HOST_IP=SERVER_IP TV_IP=STICK_IP APP_DIR="$PWD" STASH_CONTAINER=stash-s6 sh deploy.sh
+```
+
+The service mounts only this directory read-only. Keep unrelated files out of it. It generates a key in that directory, requires the paired TV address and key, and uses a 192 MiB temporary filesystem. Old fragments expire as playback advances. The process pauses when ahead and releases its working files after 75 seconds without requests.
+
+Install the debug APK first. With an authorized ADB connection, run the following from the vr-server directory on the development machine. Use the same host directory as above. The pairing script requires a trusted SSH host key and read permission on the key file.
+
+```sh
+SSH_HOST=user@host HOST_IP=SERVER_IP TV_IP=STICK_IP APP_DIR=/absolute/host/directory sh pair.sh
+```
+
+Restart the debug app and use the exact HTTP server address with port 9998. The pairing is in app-private no-backup storage. Reinstalling with adb install -r preserves it. Keep the key out of Git and logs.
+
+## Operate
+
+Use automatic HLS and enable VR180 SBS. Select **Server eye** in VR controls. Off restores packed playback. A failed companion request returns to the preceding Stash stream. If the Stick changes IP, recreate only the companion with the new IP. To update the service, stop and remove only the stash-vr-eye container, replace the scripts and run deploy.sh again with the same directory and key. To remove the service, select Off and remove the stash-vr-eye container. The Stash container and its library do not require changes.
+
+Run `python3 -m unittest` in this directory for local route, geometry and playlist checks.

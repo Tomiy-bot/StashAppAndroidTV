@@ -23,6 +23,9 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
+import com.github.damontecres.stashapp.playback.EyeCodec
+import com.github.damontecres.stashapp.playback.EyeServer
+import com.github.damontecres.stashapp.playback.selectEye
 import com.github.damontecres.stashapp.ui.components.playback.PlaybackState
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
@@ -65,6 +68,9 @@ internal class VrSession(
     var view by mutableStateOf(saved?.view ?: VrView(fov = prefs.fov, right = prefs.right))
     var bookmark by mutableStateOf(saved?.bookmark)
     var mode by mutableStateOf(initialMode(prefs.detection, null, saved?.enabled))
+    var paired = false
+    var extracted by mutableStateOf(false)
+    var eyeBlocked by mutableStateOf(false)
     var selection by mutableIntStateOf(0)
     var activity by mutableIntStateOf(0)
     var format by mutableStateOf(player.videoFormat)
@@ -273,6 +279,29 @@ internal fun rememberVr(
         val ratio = (scene.videoWidth ?: session.size.width).toDouble() / (scene.videoHeight ?: session.size.height).coerceAtLeast(1)
         detect(labels.joinToString(" "), ratio, layout, format?.projectionData != null)?.let(session::suggest)
     }
+    val companion = remember(server) { EyeServer.paired(context, server) }
+    session.paired = companion != null
+    val tag = state.mediaItemTag
+    val eligible = session.enabled && session.view.singleEyeEligible() && tag.streamDecision.remaining.isNotEmpty()
+    val codec = if (eligible && !session.eyeBlocked) session.prefs.eyeCodec else EyeCodec.Off
+    val right = session.view.right xor session.view.swap
+    androidx.compose.runtime.SideEffect { session.extracted = tag.eye != null }
+    LaunchedEffect(session, tag.eye) {
+        if (tag.eye != null) session.adaptive = 720
+    }
+    LaunchedEffect(session, tag.eyeFailed) {
+        if (tag.eyeFailed) {
+            session.eyeBlocked = true
+            android.widget.Toast
+                .makeText(context, "Single eye unavailable • using Stash stream", android.widget.Toast.LENGTH_LONG)
+                .show()
+        }
+    }
+    LaunchedEffect(session, codec, right, tag.eye, tag.eyeFailed) {
+        if (companion == null) return@LaunchedEffect
+        if (codec != EyeCodec.Off) delay(450)
+        if (!player.isReleased && !session.eyeBlocked) player.selectEye(companion, scene.id, codec, right)
+    }
     Monitor(session, state)
     BackHandler(session.controlling) { session.back() }
     LaunchedEffect(session, session.running) {
@@ -324,7 +353,7 @@ internal fun VrVideo(
                 it.close()
                 session.surface = null
             },
-            update = { it.update(session.view, height, session.size.width, session.size.height) },
+            update = { it.update(session.view.forDecodedFrame(session.extracted), height, session.size.width, session.size.height) },
         )
     }
 }

@@ -67,6 +67,15 @@ internal fun VrSession.rows(): List<Option> =
         adjust("Switch to sphere   ${if (v.horizontal == 360) 180 else 360}°") {
             v.copy(projection = Projection.Sphere, horizontal = if (v.horizontal == 360) 180 else 360, vertical = 180)
         }
+        if (paired) {
+            val selected = if (eyeBlocked) com.github.damontecres.stashapp.playback.EyeCodec.Off else p.eyeCodec
+            add(
+                Option("Server eye • VR180 SBS   $selected", true) {
+                    eyeBlocked = false
+                    configure(p.copy(eyeCodec = selected.cycle(it)))
+                },
+            )
+        }
         adjust("Stereo   ${v.packing}") { v.copy(packing = v.packing.cycle(it)) }
         adjust("Eye   ${if (v.right) "Right" else "Left"}") { v.copy(right = !v.right) }
         adjust("Swap eyes   ${v.swap}") { v.copy(swap = !v.swap) }

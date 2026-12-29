@@ -33,6 +33,7 @@ internal fun serverStreams(
 }
 
 internal fun Player.advanceServerStream(context: Context): Boolean {
+    if (restorePacked(true)) return true
     val current = currentMediaItem ?: return false
     val tag = current.localConfiguration?.tag as? PlaylistFragment.MediaItemTag ?: return false
     val next = tag.streamDecision.nextStream() ?: return false

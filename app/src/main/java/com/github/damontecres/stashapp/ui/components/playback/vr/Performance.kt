@@ -79,7 +79,7 @@ internal fun Monitor(
         player.addAnalyticsListener(network)
         onDispose { if (!player.isReleased) player.removeAnalyticsListener(network) }
     }
-    LaunchedEffect(session, enabled, tag.streamDecision, session.height, visible) {
+    LaunchedEffect(session, enabled, tag, session.height, visible) {
         var last = SystemClock.elapsedRealtime()
         var bytes = StashExoPlayer.networkBytes(player)
         var prior = player.videoDecoderCounters
@@ -88,6 +88,7 @@ internal fun Monitor(
         session.surface?.images?.set(0)
         session.surface?.skipped?.set(0)
         var stable = false
+        var activeMs = 0L
         var slow = 0
         while (true) {
             delay(2000)
@@ -121,7 +122,9 @@ internal fun Monitor(
             val target = (sourceRate ?: 0f) * player.playbackParameters.speed
             val shortfall = target > 0 && session.fps < target * .88f
             val buffered = player.totalBufferedDuration
-            if (enabled && session.prefs.quality == Quality.Adaptive && stable && playing && buffered > 500) {
+            if (playing) activeMs += elapsed
+            val warmedUp = tag.eye == null || activeMs >= 20000L
+            if (enabled && session.prefs.quality == Quality.Adaptive && stable && playing && buffered > 500 && warmedUp) {
                 slow = if (projectionBehind(decoded, session.fps, merged)) slow + 1 else 0
                 if (slow >= 2 && session.adaptive > 540) {
                     session.adaptive = if (session.adaptive > 720) 720 else 540
@@ -160,7 +163,9 @@ internal fun Monitor(
             val gl = if (enabled) "${session.actualHeight}p • ${session.fps} fps • ~$missed missed" else "Standard surface"
             session.statistics =
                 listOf(
-                    "${streamDescription(tag.streamDecision)}   |   $status",
+                    "${tag.eye?.let { "Single eye • ${it.codec} • ${if (it.right) "R" else "L"}" } ?: streamDescription(
+                        tag.streamDecision,
+                    )}   |   $status",
                     "File   $source",
                     "Input   $codec ${size.width}×${size.height} • $fps fps$bitrate",
                     "Network   $transfer Mb/s • last 2 s",

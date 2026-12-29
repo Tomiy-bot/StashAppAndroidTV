@@ -17,6 +17,19 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 class VrTest {
+    @Test fun serverExtractionOnlyAppliesToSphericalSbs() {
+        val right = VrView(right = true, yaw = 21.0)
+        assertTrue(right.singleEyeEligible())
+        assertFalse(right.copy(projection = Projection.Flat).singleEyeEligible())
+        assertFalse(right.copy(horizontal = 360).singleEyeEligible())
+        assertFalse(right.copy(packing = Packing.TB).singleEyeEligible())
+        assertFalse(right.copy(packing = Packing.Mono).singleEyeEligible())
+        assertEquals(right, right.forDecodedFrame(false))
+        val extracted = right.forDecodedFrame(true)
+        assertEquals(right.yaw, extracted.yaw, 0.0)
+        assertArrayEquals(floatArrayOf(0f, 0f, 1f, 1f), extracted.region(), 0f)
+    }
+
     @Test fun meshOnlyForContinuousViews() {
         val aspect = 16.0 / 9
         val view = VrView()

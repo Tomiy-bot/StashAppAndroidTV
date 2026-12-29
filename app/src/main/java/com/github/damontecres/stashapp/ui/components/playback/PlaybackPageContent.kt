@@ -693,8 +693,8 @@ fun PlaybackPageContent(
     var videoDecoder by remember { mutableStateOf<String?>(null) }
     var audioDecoder by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(player, currentScene?.streamDecision) {
-        if (currentScene?.streamDecision?.remaining.isNullOrEmpty()) return@LaunchedEffect
+    LaunchedEffect(player, currentScene) {
+        if (currentScene?.eye == null && currentScene?.streamDecision?.remaining.isNullOrEmpty()) return@LaunchedEffect
         var waiting = 0
         while (true) {
             kotlinx.coroutines.delay(1000)

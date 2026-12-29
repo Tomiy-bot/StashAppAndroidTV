@@ -57,7 +57,13 @@ The overlay starts visible on TV. Toggle it under **More → Hide performance / 
 - **Network** measures this player's HTTP payload received in the sample interval. HLS transfers in bursts. Zero network traffic with a full buffer can be normal. Buffering events can include seeks.
 - **Player** counts frames sent to the video surface and drops reported by Media3. **Output** shows the VR target, new images latched per second and estimated misses, excluding camera-only redraws. A persistent gap with a healthy buffer points to VR rendering. Neither counter measures TV scanout.
 
-Adaptive starts at 1080p and can step down to 720p then 540p. After warm-up it looks for two consecutive slow two-second samples while the player is running with more than 500 ms buffered. It now catches silent frame loss when the renderer takes fewer than 92% of sent frames, as well as six or more coalesced callbacks per interval. Fixed options are Low (540p), HD (720p), FullHD (1080p) and UHD (2160p), capped by reported display modes. For 60 fps material on a first-generation Max, try HD to skip the initial adjustment.
+Adaptive for packed sources starts at 1080p and can step down to 720p then 540p. After warm-up it looks for two consecutive slow two-second samples while the player is running with more than 500 ms buffered. It now catches silent frame loss when the renderer takes fewer than 92% of sent frames, as well as six or more coalesced callbacks per interval. Fixed options are Low (540p), HD (720p), FullHD (1080p) and UHD (2160p), capped by reported display modes. For 60 fps material on a first-generation Max, try HD to skip the initial adjustment.
+
+### Single-eye server playback
+
+For a paired TV using automatic HLS, choose Sphere, 180° horizontal and SBS or HalfSBS. Press OK in camera mode and adjust **Server eye • VR180 SBS**. The options are Off, H264 (default), HEVC and AV1. The setting is saved. The overlay displays the active codec and physical eye. Eye selection and swapping request a new stream. Switching or seeking can take a few seconds. Off, disabling VR or selecting a different projection restores the original packed source.
+
+The [optional Intel Quick Sync companion](vr-server/README.md) crops the selected eye before encoding. The TV receives 1920 × 1920 for a 3840 × 1920 packed reference, then performs perspective correction at the selected output quality. Adaptive starts at 720p on this path and waits for 20 seconds of playback before considering 540p. Choose HD for fixed 720p. On stream failure the player returns to Stash, leaving the server-eye option off for that scene session until selected again. Unpaired installations use standard playback.
 
 ### Automatic server playback
 
