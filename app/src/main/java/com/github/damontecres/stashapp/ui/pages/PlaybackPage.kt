@@ -10,11 +10,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -29,6 +33,7 @@ import com.github.damontecres.stashapp.api.type.IntCriterionInput
 import com.github.damontecres.stashapp.api.type.SceneFilterType
 import com.github.damontecres.stashapp.data.DataType
 import com.github.damontecres.stashapp.data.Scene
+import com.github.damontecres.stashapp.isReleased
 import com.github.damontecres.stashapp.playback.CodecSupport
 import com.github.damontecres.stashapp.playback.PlaybackMode
 import com.github.damontecres.stashapp.playback.PlaylistFragment
@@ -46,13 +51,32 @@ import com.github.damontecres.stashapp.ui.components.playback.PlaybackPageConten
 import com.github.damontecres.stashapp.ui.util.OneTimeLaunchedEffect
 import com.github.damontecres.stashapp.util.AlphabetSearchUtils
 import com.github.damontecres.stashapp.util.LoggingCoroutineExceptionHandler
-import com.github.damontecres.stashapp.util.SkipParams
 import com.github.damontecres.stashapp.util.StashServer
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+
+// RootActivity releases the singleton on stop even when Compose keeps this destination alive.
+@Composable
+private fun rememberPlaybackPlayer(
+    server: StashServer,
+    prefs: PlaybackPreferences,
+): Player {
+    val context = LocalContext.current
+
+    fun acquire(play: Boolean) =
+        StashExoPlayer.getInstance(context, server, prefs).apply {
+            repeatMode = Player.REPEAT_MODE_OFF
+            playWhenReady = play
+        }
+    var player by remember { mutableStateOf(acquire(true)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (player.isReleased) player = acquire(player.playWhenReady)
+    }
+    return player
+}
 
 @Composable
 fun PlaybackPage(
@@ -78,28 +102,7 @@ fun PlaybackPage(
             }
         }
     state?.let { state ->
-        val player =
-            remember {
-                val skipParams =
-                    uiConfig.preferences.playbackPreferences.let {
-                        SkipParams.Values(
-                            it.skipForwardMs,
-                            it.skipBackwardMs,
-                        )
-                    }
-                val httpClient = uiConfig.preferences.playbackPreferences.playbackHttpClient
-                val debugLogging = uiConfig.preferences.playbackPreferences.debugLoggingEnabled
-                val backend = uiConfig.preferences.playbackPreferences.playbackBackend
-                StashExoPlayer
-                    .getInstance(
-                        context,
-                        server,
-                        uiConfig.preferences.playbackPreferences,
-                    ).apply {
-                        repeatMode = Player.REPEAT_MODE_OFF
-                        playWhenReady = true
-                    }
-            }
+        val player = rememberPlaybackPlayer(server, uiConfig.preferences.playbackPreferences)
         val playbackScene = state.scene
         val decision =
             remember {
@@ -221,17 +224,9 @@ fun PlaylistPlaybackPage(
         playlist.addAll(items)
     }
     if (playlist.isNotEmpty()) {
-        val player =
-            remember {
-                StashExoPlayer
-                    .getInstance(context, server, uiConfig.preferences.playbackPreferences)
-                    .apply {
-                        repeatMode = Player.REPEAT_MODE_OFF
-                        playWhenReady = true
-                    }
-            }
+        val player = rememberPlaybackPlayer(server, uiConfig.preferences.playbackPreferences)
         val mutex = remember { Mutex() }
-        LaunchedEffect(Unit) {
+        LaunchedEffect(player) {
             StashExoPlayer.addListener(
                 object : Player.Listener {
                     override fun onMediaItemTransition(

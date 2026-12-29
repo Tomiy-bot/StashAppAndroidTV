@@ -192,6 +192,19 @@ fun getStreamDecision(
         )
     }
 
+    if (mode == PlaybackMode.Choose) {
+        HardwareVideo.fallback(scene, streamChoice)?.let { compatible ->
+            return StreamDecision(
+                scene.id,
+                TranscodeDecision.ForcedTranscode(compatible),
+                streamChoice,
+                false,
+                audioSupported,
+                containerSupported,
+            )
+        }
+    }
+
     if (
         mode == PlaybackMode.Choose &&
         videoSupported &&

@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +41,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -108,6 +110,10 @@ import com.github.damontecres.stashapp.ui.compat.isTvDevice
 import com.github.damontecres.stashapp.ui.components.ItemOnClicker
 import com.github.damontecres.stashapp.ui.components.image.DRAG_THROTTLE_DELAY
 import com.github.damontecres.stashapp.ui.components.image.ImageFilterDialog
+import com.github.damontecres.stashapp.ui.components.playback.vr.Mode
+import com.github.damontecres.stashapp.ui.components.playback.vr.VrPanel
+import com.github.damontecres.stashapp.ui.components.playback.vr.VrVideo
+import com.github.damontecres.stashapp.ui.components.playback.vr.rememberVr
 import com.github.damontecres.stashapp.ui.indexOfFirstOrNull
 import com.github.damontecres.stashapp.ui.pages.SearchForDialog
 import com.github.damontecres.stashapp.ui.tryRequestFocus
@@ -599,7 +605,7 @@ fun PlaybackPageContent(
 ) {
     var savedStartPosition by rememberSaveable(startPosition) { mutableLongStateOf(startPosition) }
     var currentPlaylistIndex by rememberSaveable(startIndex) { mutableIntStateOf(startIndex) }
-    if (playlist.isEmpty() || playlist.size < currentPlaylistIndex) {
+    if (playlist.isEmpty() || currentPlaylistIndex !in playlist.indices) {
         return
     }
 
@@ -628,10 +634,11 @@ fun PlaybackPageContent(
 
     AmbientPlayerListener(player)
 
+    val activePlayer by rememberUpdatedState(player)
     LifecycleStartEffect(Unit) {
         onStopOrDispose {
-            savedStartPosition = player.currentPosition
-            currentPlaylistIndex = player.currentMediaItemIndex
+            savedStartPosition = activePlayer.currentPosition
+            currentPlaylistIndex = activePlayer.currentMediaItemIndex
             StashExoPlayer.releasePlayer()
         }
     }
@@ -639,7 +646,7 @@ fun PlaybackPageContent(
     var showPlaylist by remember { mutableStateOf(false) }
     var contentScale by remember { mutableStateOf(ContentScale.Fit) }
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
-    LaunchedEffect(playbackSpeed) { player.setPlaybackSpeed(playbackSpeed) }
+    LaunchedEffect(player, playbackSpeed) { player.setPlaybackSpeed(playbackSpeed) }
 
     val presentationState = rememberPresentationState(player)
     val scaledModifier =
@@ -685,7 +692,7 @@ fun PlaybackPageContent(
     var videoDecoder by remember { mutableStateOf<String?>(null) }
     var audioDecoder by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(player) {
         viewModel.init(
             server,
             player,
@@ -699,7 +706,7 @@ fun PlaybackPageContent(
         )
         viewModel.changeScene(playlist[currentPlaylistIndex].localConfiguration!!.tag as PlaylistFragment.MediaItemTag)
         maybeMuteAudio(uiConfig.preferences, false, player)
-        player.setMediaItems(playlist, startIndex, savedStartPosition)
+        player.setMediaItems(playlist, currentPlaylistIndex, savedStartPosition)
         if (playlistPager == null) {
             player.setupFinishedBehavior(
                 uiConfig.preferences.playbackPreferences.playbackFinishBehavior,
@@ -840,7 +847,7 @@ fun PlaybackPageContent(
         focusRequester.tryRequestFocus()
     }
     val playbackKeyHandler =
-        remember {
+        remember(player) {
             PlaybackKeyHandler(
                 isTvDevice = isTvDevice,
                 player = player,
@@ -851,16 +858,26 @@ fun PlaybackPageContent(
                 updateSkipIndicator = updateSkipIndicator,
             )
         }
+    val vr = rememberVr(player, server.url, state, isTvDevice && controlsEnabled)
+    LaunchedEffect(vr, vr?.mode) {
+        if (vr?.controlling == true) {
+            controllerViewState.hideControls()
+            focusRequester.tryRequestFocus()
+        }
+    }
     val mobileTouchGesturesEnabled = isNotTvDevice && uiConfig.preferences.playbackPreferences.mobileTouchGestures
 
     Box(
         modifier
             .background(Color.Black)
+            .onPreviewKeyEvent { vr?.handle(it.nativeKeyEvent) == true }
             .onKeyEvent(playbackKeyHandler::onKeyEvent)
             .focusRequester(focusRequester)
             .focusable(),
     ) {
-        if (mobileTouchGesturesEnabled) {
+        if (vr?.enabled == true) {
+            VrVideo(vr, Modifier.fillMaxSize())
+        } else if (mobileTouchGesturesEnabled) {
             PlayerSurface(
                 player = player,
                 surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
@@ -887,7 +904,7 @@ fun PlaybackPageContent(
                     },
             )
         }
-        if (presentationState.coverSurface) {
+        if (presentationState.coverSurface && vr?.enabled != true) {
             Box(
                 Modifier
                     .matchParentSize()
@@ -983,6 +1000,10 @@ fun PlaybackPageContent(
                                 showDebugInfo = !showDebugInfo
                             }
 
+                            PlaybackAction.VrFlat -> {
+                                vr?.choose(Mode.Menu)
+                            }
+
                             PlaybackAction.ShowVideoFilterDialog -> {
                                 showFilterDialog = true
                             }
@@ -1036,6 +1057,7 @@ fun PlaybackPageContent(
                                 if (useVideoFilters) {
                                     put("Set video filters", PlaybackAction.ShowVideoFilterDialog)
                                 }
+                                if (vr != null) put("VR Flat Mode", PlaybackAction.VrFlat)
                                 put("Details", PlaybackAction.ShowSceneDetails)
                             },
                         ),
@@ -1087,7 +1109,7 @@ fun PlaybackPageContent(
             )
         }
         if (useVideoFilters) {
-            LaunchedEffect(videoFilter) {
+            LaunchedEffect(player, videoFilter) {
                 val effectList = videoFilter.createEffectList()
                 Timber.d("Applying %s effects", effectList.size)
                 (player as? ExoPlayer)?.setVideoEffects(effectList)
@@ -1107,6 +1129,7 @@ fun PlaybackPageContent(
                 )
             }
         }
+        if (vr != null) VrPanel(vr, videoDecoder)
         AnimatedVisibility(showSceneDetails && scene != null) {
             LaunchedEffect(Unit) {
                 playingBeforeDialog = player.isPlaying

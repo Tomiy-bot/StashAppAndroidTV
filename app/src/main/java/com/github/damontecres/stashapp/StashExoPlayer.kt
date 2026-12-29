@@ -11,6 +11,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.util.EventLogger
@@ -197,7 +198,10 @@ class StashExoPlayer private constructor() {
                     ).setRenderersFactory(
                         DefaultRenderersFactory(context)
                             .setEnableDecoderFallback(true)
-                            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
+                            .setMediaCodecSelector { mime, secure, tunnel ->
+                                val decoders = MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunnel)
+                                if (mime.startsWith("video/")) decoders.sortedByDescending { it.hardwareAccelerated } else decoders
+                            }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
                     ).setSeekBackIncrementMs(skipBack)
                     .setSeekForwardIncrementMs(skipForward)
                     .setTrackSelector(trackSelector)

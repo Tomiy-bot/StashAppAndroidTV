@@ -88,6 +88,8 @@ sealed interface PlaybackAction {
 
     data object ShowPlaylist : PlaybackAction
 
+    data object VrFlat : PlaybackAction
+
     data object ShowVideoFilterDialog : PlaybackAction
 
     data object ShowSceneDetails : PlaybackAction

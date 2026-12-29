@@ -1,0 +1,160 @@
+package com.github.damontecres.stashapp.ui.components.playback.vr
+
+import android.view.KeyEvent
+import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.ExoPlayer
+import com.github.damontecres.stashapp.playback.compatibleStream
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import kotlin.math.cos
+import kotlin.math.sin
+
+class VrTest {
+    @Test fun perspective() {
+        val v = VrView()
+        assertEquals(1.0, v.tangent(1.6), 1e-8)
+        assertEquals(.5, v.copy(zoom = 200).tangent(1.6), 1e-8)
+        assertEquals(45.0, v.copy(yaw = 80.0).bounded().yaw, 1e-6)
+        assertEquals(-179.0, v.copy(horizontal = 360, yaw = 181.0).bounded().yaw, 1e-6)
+    }
+
+    @Test fun all180CornersStayInFront() {
+        for (fov in 35..125 step 5) {
+            for (pitch in -90..90 step 5) {
+                val v = VrView(fov = fov, yaw = 130.0, pitch = pitch.toDouble()).bounded()
+                val x = v.tangent(16.0 / 9)
+                val a = Math.toRadians(v.yaw)
+                val b = Math.toRadians(v.pitch)
+                for (sx in listOf(x, -x)) {
+                    for (sy in listOf(x * 9 / 16, -x * 9 / 16)) {
+                        assertTrue((cos(b) - sy * sin(b)) * cos(a) - sx * sin(a) >= -1e-7)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun stereo() {
+        val right = VrView(right = true)
+        assertArrayEquals(floatArrayOf(.5f, 0f, .5f, 1f), right.region(), 0f)
+        assertArrayEquals(VrView().region(), right.copy(swap = true).region(), 0f)
+        assertArrayEquals(floatArrayOf(0f, .5f, 1f, .5f), right.copy(packing = Packing.TB).region(), 0f)
+        assertEquals(1.0, right.eyeAspect(2.0), 0.0)
+        assertEquals(2.0, right.copy(packing = Packing.HalfSBS).eyeAspect(2.0), 0.0)
+        assertEquals(.5, right.copy(packing = Packing.Mono, rotation = 90).eyeAspect(2.0), 0.0)
+    }
+
+    @Test fun detection() {
+        assertNull(detect("Ordinary 1080p", 16.0 / 9))
+        assertEquals(Packing.SBS, detect("180_LR", 2.0)!!.view.packing)
+        assertEquals(Packing.TB, detect("360_TB", 1.0)!!.view.packing)
+        assertTrue(detect("VR180 RL", 2.0)!!.view.swap)
+        assertEquals(Projection.Flat, detect("HSBS", 1.78)!!.view.projection)
+        assertEquals(Projection.Fisheye, detect("MKX200", 2.0)!!.view.projection)
+        assertEquals(Projection.Dual, detect("dual-fisheye", 2.0)!!.view.projection)
+        assertEquals(Packing.Mono, detect("VR180", 1.0)!!.view.packing)
+        assertEquals(360, detect("", 2.0, Packing.TB, true)!!.view.horizontal)
+        assertEquals(Mode.Prompt, initialMode(Detection.Auto, detect("VR", 2.0), null))
+        assertEquals(Mode.Camera, initialMode(Detection.Auto, detect("VR180", 2.0), null))
+        assertEquals(Mode.Normal, initialMode(Detection.Off, detect("VR180", 2.0), true))
+    }
+
+    @Test fun remoteAndSceneRestore() {
+        val data = mutableMapOf<String, String>()
+        val store = VrStore(data::get) { k, v -> data[k] = v }
+        val player = mock<ExoPlayer> { on { videoSize }.thenReturn(VideoSize(1920, 960)) }
+        val s = VrSession(player, store, "host|42")
+        assertFalse(s.handle(KeyEvent.KEYCODE_DPAD_RIGHT, true))
+        s.choose(Mode.Camera)
+        assertTrue(s.handle(KeyEvent.KEYCODE_DPAD_RIGHT, true))
+        s.handle(KeyEvent.KEYCODE_DPAD_RIGHT, false)
+        assertTrue(s.view.yaw > 0)
+        verify(player, never()).seekForward()
+        s.handle(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, false)
+        verify(player).seekForward()
+        s.handle(KeyEvent.KEYCODE_DPAD_CENTER, false)
+        assertEquals(Mode.Menu, s.mode)
+        s.back()
+        s.back()
+        assertEquals(Mode.Viewing, s.mode)
+        s.configure(Defaults(inverted = true))
+        assertEquals(s.view, VrSession(player, store, "host|42").view)
+        assertTrue(store.defaults().inverted)
+        assertNull(store.load("other|42"))
+        s.choose(Mode.Normal)
+        assertEquals(Mode.Normal, VrSession(player, store, "host|42").mode)
+    }
+
+    @Test fun bookmarkIsIndependentOfResumeAndOtherScenes() {
+        val data = mutableMapOf<String, String>()
+        val store = VrStore(data::get) { k, v -> data[k] = v }
+        val player = mock<ExoPlayer> { on { videoSize }.thenReturn(VideoSize(1920, 960)) }
+        val session = VrSession(player, store, "one|1")
+        session.suggest(detect("VR360_TB", 1.0)!!)
+        assertEquals(Mode.Prompt, session.mode)
+        session.handle(KeyEvent.KEYCODE_DPAD_CENTER, false)
+        val marked = session.view.copy(yaw = 123.0, zoom = 180, pitch = -20.0)
+        session.view = marked
+        session.rows().single { it.label == "Save current view" }.apply(1)
+        session.rows().single { it.label == "Reset view" }.apply(1)
+        session.persist()
+        val resumed = VrSession(player, store, "one|1")
+        assertEquals(Mode.Camera, resumed.mode)
+        assertEquals(0.0, resumed.view.yaw, 0.0)
+        resumed.choose(Mode.Menu)
+        resumed.rows().single { it.label == "Restore saved view" }.apply(1)
+        assertEquals(marked, resumed.view)
+        resumed.rows().single { it.label.startsWith("Disable VR") }.apply(1)
+        assertFalse(resumed.enabled)
+        assertNull(store.load("one|2"))
+    }
+
+    @Test fun cameraTransportAndMenu() {
+        val store = VrStore({ null }, { _, _ -> })
+        val player = mock<ExoPlayer> { on { videoSize }.thenReturn(VideoSize(2160, 1080)) }
+        val session = VrSession(player, store, "one|2")
+        session.choose(Mode.Camera)
+        session.handle(KeyEvent.KEYCODE_MEDIA_PAUSE, false)
+        verify(player).pause()
+        session.handle(KeyEvent.KEYCODE_DPAD_UP, true)
+        session.handle(KeyEvent.KEYCODE_DPAD_UP, false)
+        assertTrue(session.view.pitch > 0)
+        session.handle(KeyEvent.KEYCODE_MEDIA_REWIND, false)
+        verify(player).seekBack()
+        session.handle(KeyEvent.KEYCODE_MENU, false)
+        repeat(2) { session.handle(KeyEvent.KEYCODE_DPAD_DOWN, true) }
+        session.handle(KeyEvent.KEYCODE_DPAD_RIGHT, true)
+        assertEquals(110, session.view.zoom)
+        session.handle(KeyEvent.KEYCODE_DPAD_LEFT, true)
+        assertEquals(100, session.view.zoom)
+        session.handle(KeyEvent.KEYCODE_MEDIA_PLAY, false)
+        verify(player).play()
+    }
+
+    @Test fun smoothHoldAndRelease() {
+        val m = Motion()
+        m.dy = 1
+        val p = Defaults(inverted = true)
+        var v = VrView()
+        repeat(10) { v = m.step(v, p, .016, 1.78) }
+        assertTrue(v.pitch < -3)
+        m.dy = 0
+        val last = v.pitch
+        repeat(30) { v = m.step(v, p, .016, 1.78) }
+        assertFalse(m.moving)
+        assertTrue(v.pitch < last)
+    }
+
+    @Test fun chooseScaledStereoStream() {
+        val labels = setOf("HLS Full HD (1080p)", "HLS HD (720p)", "MP4 Standard (480p)")
+        assertEquals("HLS HD (720p)", compatibleStream(labels, "HLS", 7680, 1920) { w, _ -> w <= 3840 })
+        assertNull(compatibleStream(labels, "HLS", 7680, 1920) { _, _ -> false })
+    }
+}

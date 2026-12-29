@@ -28,6 +28,7 @@ data class Scene(
     val oCounter: Int?,
     val captionUrl: String?,
     val captions: List<Caption>,
+    val frameRate: Double? = null,
 ) {
     val durationPosition get() = duration?.times(1000L)?.toLong()
 
@@ -56,6 +57,7 @@ data class Scene(
                 videoCodec = fileData?.video_codec,
                 videoWidth = fileData?.width,
                 videoHeight = fileData?.height,
+                frameRate = fileData?.frame_rate,
                 audioCodec = fileData?.audio_codec,
                 format = fileData?.format,
                 oCounter = data.o_counter,
@@ -86,6 +88,7 @@ data class Scene(
                 videoCodec = fileData?.video_codec,
                 videoWidth = fileData?.width,
                 videoHeight = fileData?.height,
+                frameRate = fileData?.frame_rate,
                 audioCodec = fileData?.audio_codec,
                 format = fileData?.format,
                 oCounter = data.o_counter,
@@ -124,6 +127,7 @@ data class Scene(
                 videoCodec = fileData?.video_codec,
                 videoWidth = fileData?.width,
                 videoHeight = fileData?.height,
+                frameRate = fileData?.frame_rate,
                 audioCodec = fileData?.audio_codec,
                 format = fileData?.format,
                 oCounter = video.o_counter,
