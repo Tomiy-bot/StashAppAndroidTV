@@ -9,6 +9,19 @@ class EyeTests(unittest.TestCase):
         self.assertFalse(ram_cache("tmpfs /dev/shm tmpfs rw,noswap 0 0"))
         self.assertFalse(ram_cache("/dev/sda /tmp ext4 rw,noswap 0 0"))
 
+    def test_dedicated_mount_and_loopback(self):
+        from eye import Handler
+        from unittest.mock import Mock
+        mount = "tmpfs /run/vr tmpfs rw,noswap 0 0"
+        self.assertTrue(ram_cache(mount, "/run/vr"))
+        self.assertFalse(ram_cache(mount, "/tmp"))
+        request = Mock(client_address=("127.0.0.1", 4567), path="/healthz")
+        Handler.do_GET(request)
+        request.reply.assert_called_once_with("text/plain", b"ok")
+        request.path = "/eye/1/left/av1/index.m3u8"
+        Handler.do_GET(request)
+        request.send_error.assert_called_once_with(403)
+
     def test_packed_geometry(self):
         for side, origin in [("left", "0"), ("right", "iw/2")]:
             self.assertIn(f"cx={origin}:cy=0:w=1920:h=1920:", geometry(8192, 4096, side))
@@ -49,7 +62,7 @@ class EyeTests(unittest.TestCase):
         from eye import Handler
         stream = Mock(key=("42", "left", "av1"))
         stream.cache_range.return_value = {"startMs": 0, "endMs": 240000}
-        handler = Mock(headers={"X-VR-Key": "test"})
+        handler = Mock(client_address=("192.0.2.1", 1234), headers={"X-VR-Key": "test"})
         with patch("eye.current", stream), patch("eye.KEY", "test", create=True):
             handler.path = "/eye/42/left/av1/cache.json"
             Handler.do_GET(handler)

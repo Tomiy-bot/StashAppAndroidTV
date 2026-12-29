@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 BASE = os.environ.get("STASH_URL", "").rstrip("/")
+CACHE = Path(os.environ.get("VR_CACHE_DIR", "/tmp"))
 ROUTE = re.compile(r"/eye/([0-9]{1,12})/(left|right)/(h264|hevc|av1)/(index\.m3u8|cache\.json|init\.mp4|[0-9]{1,7}\.m4s)")
 # The TV requests segments ahead of its playhead. Allow for that lead on rewind.
 EXTRA_SECONDS = 300
@@ -23,10 +24,10 @@ LOCK = threading.Lock()
 current = None
 
 
-def ram_cache(mounts):
+def ram_cache(mounts, directory=CACHE):
     for line in mounts.splitlines():
         _, target, fs, options, *_ = line.split()
-        if target == "/tmp":
+        if target == str(directory):
             return fs == "tmpfs" and "noswap" in options.split(",")
     return False
 
@@ -62,7 +63,7 @@ class Stream:
         self.behind = 3 + math.ceil((EXTRA_SECONDS + PLAYER_LEAD_SECONDS) / self.step)
         self.count = math.ceil(self.duration / self.step - 0.00001)
         self.last = time.monotonic()
-        self.temp = tempfile.TemporaryDirectory(dir="/tmp")
+        self.temp = tempfile.TemporaryDirectory(dir=CACHE, prefix="stash-eye-")
         self.root = Path(self.temp.name)
         self.proc = None
         self.paused = False
@@ -86,7 +87,7 @@ class Stream:
 
     def launch(self, index):
         self.stop()
-        self.temp = tempfile.TemporaryDirectory(dir="/tmp")
+        self.temp = tempfile.TemporaryDirectory(dir=CACHE, prefix="stash-eye-")
         self.root = Path(self.temp.name)
         self.start = index
         self.paused = False
@@ -176,6 +177,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         global current
+        if self.client_address[0] == "127.0.0.1":
+            if self.path == "/healthz":
+                self.reply("text/plain", b"ok")
+            else:
+                self.send_error(403)
+            return
         match = ROUTE.fullmatch(self.path)
         if not match or not hmac.compare_digest(self.headers.get("X-VR-Key", ""), KEY):
             self.send_error(403)
@@ -220,7 +227,7 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     def verify_request(self, request, address):
         request.settimeout(20)
-        return address[0] == os.environ["TV_IP"]
+        return address[0] in ("127.0.0.1", os.environ["TV_IP"])
 
     def handle_error(self, *args):
         pass
@@ -228,8 +235,8 @@ class Server(ThreadingHTTPServer):
 
 if __name__ == "__main__":
     if not ram_cache(Path("/proc/mounts").read_text()):
-        raise SystemExit("VR cache requires a noswap tmpfs at /tmp")
-    KEY = Path("/app/key").read_text().strip()
+        raise SystemExit(f"VR cache requires a noswap tmpfs at {CACHE}")
+    KEY = Path(os.environ.get("VR_KEY_FILE", "/app/key")).read_text().strip()
     if not BASE or not os.environ["TV_IP"] or len(KEY) < 32:
         raise SystemExit("Missing pairing configuration")
     threading.Thread(target=maintain, daemon=True).start()
