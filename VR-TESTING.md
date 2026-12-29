@@ -159,3 +159,11 @@ On the AFTKA, a 1440 × 720 synthetic sheet used 160 × 80 stereo tiles in the f
 ### Server RAM progress
 
 On the Stick, a synthetic interval from 1 to 11 seconds on a 12-second clip produced the turquoise timeline strip. Pixel checks, thumbnails, cancellation, paused seek and auto-hide passed. A separate paired AV1 test could not initialize the first scene. A second scene returned HTTP 200 and reported cache endpoints of 2.002 and 12.012 seconds five seconds apart. The wrong eye returned no interval. The test did not wait for a full five-minute cache. Server tests cover incomplete fragments, gaps, authentication and isolation from other streams. Client tests check time ahead, invalid ranges and missing data.
+
+### Adaptive local buffering on the 2021 Fire TV Stick 4K Max
+
+Instrumentation used the production load control, the paired AV1 stream, the MediaTek hardware decoder and a covered, muted 2160p VR view. The AV1 input was a single 1920 × 1920 eye at approximately 12 Mbps. The client target is 120 seconds. HLS loads whole fragments, so measured time can slightly exceed the target.
+
+In the pause test, loading slowed near 57 seconds as available memory approached the Fire OS threshold of 144 MiB. It continued when memory became available and reached 121.181 seconds with 170 MiB allocated to samples, 207 MiB of 384 MiB managed heap in use and 302 MiB available system-wide. After seeking forward 30 seconds and resuming, the first sample showed 103.762 seconds buffered. It refilled to 117.764 seconds after another 12 seconds. The final GL samples were 59–60 fps. No forced out-of-memory condition was induced. Unit tests cover the low-memory response.
+
+In a second run with a warm server cache and no pause, the Stick reached 120.748 seconds buffered at playback position 31.421 seconds. Three additional four-second samples remained above 120 seconds. Four seconds after a 30-second forward seek it had 121.420 seconds available locally. The decoder averaged 59.25 fps across the measurement including the seek, with zero reported decoder drops. The overlay counted one buffering event during the run, which included the seek. These short tests do not establish long-term thermal stability or performance on other devices.

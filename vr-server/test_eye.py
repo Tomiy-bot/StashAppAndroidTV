@@ -74,7 +74,7 @@ class EyeTests(unittest.TestCase):
             s = Stream(("42", "left", "av1"))
         self.addCleanup(s.stop)
         self.assertGreaterEqual((s.ahead - 8) * s.step, 300)
-        self.assertGreaterEqual((s.behind - 3) * s.step, 360)
+        self.assertGreaterEqual((s.behind - 3) * s.step, 420)
         s.proc = Mock()
         s.proc.poll.return_value = None
         s.wanted = 250

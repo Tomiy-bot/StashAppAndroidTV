@@ -19,6 +19,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.TsExtractor
 import androidx.preference.PreferenceManager
 import com.github.damontecres.stashapp.StashExoPlayer.Companion.getInstance
+import com.github.damontecres.stashapp.playback.EyeLoadControl
 import com.github.damontecres.stashapp.playback.EyeServer
 import com.github.damontecres.stashapp.playback.PlaybackTraffic
 import com.github.damontecres.stashapp.proto.PlaybackBackend
@@ -189,18 +190,7 @@ class StashExoPlayer private constructor() {
                     }
                 ExoPlayer
                     .Builder(context)
-//                .setLoadControl(
-//                    DefaultLoadControl
-//                        .Builder()
-//                        .setBufferDurationsMs(
-//                            5_000,
-//                            30_000,
-//                            DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-//                            DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
-//                        ).setTargetBufferBytes(64_000_000)
-//                        .setPrioritizeTimeOverSizeThresholds(false)
-//                        .build(),
-//                )
+                    .setLoadControl(EyeLoadControl(context))
                     .setMediaSourceFactory(
                         DefaultMediaSourceFactory(
                             EyeServer.paired(context, server.url)?.authorize(dataSourceFactory) ?: dataSourceFactory,

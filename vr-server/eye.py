@@ -18,7 +18,7 @@ BASE = os.environ.get("STASH_URL", "").rstrip("/")
 ROUTE = re.compile(r"/eye/([0-9]{1,12})/(left|right)/(h264|hevc|av1)/(index\.m3u8|cache\.json|init\.mp4|[0-9]{1,7}\.m4s)")
 # The TV requests segments ahead of its playhead. Allow for that lead on rewind.
 EXTRA_SECONDS = 300
-PLAYER_LEAD_SECONDS = 60
+PLAYER_LEAD_SECONDS = 120
 LOCK = threading.Lock()
 current = None
 
