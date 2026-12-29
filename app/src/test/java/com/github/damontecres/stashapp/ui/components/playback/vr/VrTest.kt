@@ -80,7 +80,13 @@ class VrTest {
         assertTrue(view.canInterpolate(aspect))
         assertTrue(view.copy(pitch = 25.0, yaw = 15.0, right = true, rotation = 90).canInterpolate(aspect))
         assertFalse(view.copy(horizontal = 360).canInterpolate(aspect))
-        assertFalse(view.copy(pitch = 56.0).canInterpolate(aspect))
+        assertFalse(view.copy(pitch = 70.0).canInterpolate(aspect))
+        for (fov in listOf(35, 90, 125)) {
+            for (pitch in -90..90) {
+                val tilted = view.copy(fov = fov, pitch = pitch.toDouble()).bounded(aspect)
+                assertTrue(tilted.canInterpolate(aspect))
+            }
+        }
         assertFalse(view.copy(yaw = 48.0).canInterpolate(aspect))
         assertFalse(view.copy(correction = 5).canInterpolate(aspect))
         assertFalse(view.copy(projection = Projection.Fisheye).canInterpolate(aspect))
@@ -104,6 +110,36 @@ class VrTest {
             area += kotlin.math.abs(dx * (coord(i - 2, 1) - y) - dy * (coord(i - 2, 0) - x)) / 2
         }
         assertEquals(4.0, area, 1e-6)
+    }
+
+    @Test fun highPitchLongitudeAccuracy() {
+        val mesh = SphereMesh()
+        val tilt = Math.toRadians(58.0)
+        val aspect = 16.0 / 9
+
+        fun longitude(
+            x: Double,
+            y: Double,
+        ) = kotlin.math.atan2(x, cos(tilt) - y * sin(tilt) / aspect)
+
+        // Compare interpolated triangle centres with exact ray longitude near both poles.
+        for (i in 2 until mesh.indices.limit()) {
+            // Repeated indices join rows without drawing a triangle.
+            if (mesh.indices[i] == mesh.indices[i - 1] || mesh.indices[i - 1] == mesh.indices[i - 2]) continue
+            var x = 0.0
+            var y = 0.0
+            var angle = 0.0
+            for (j in i - 2..i) {
+                val k = mesh.indices[j].toInt() * 2
+                val u = mesh.vertices[k].toDouble()
+                val v = kotlin.math.abs(mesh.vertices[k + 1].toDouble())
+                x += u
+                y += v
+                angle += longitude(u, v)
+            }
+            val error = kotlin.math.abs(angle / 3 - longitude(x / 3, y / 3))
+            assertTrue("Longitude error in radians $error", error < .002)
+        }
     }
 
     @Test fun detectSilentFrameLoss() {

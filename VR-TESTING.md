@@ -134,3 +134,20 @@ The AFTKA test used a local synthetic 12-second AVC calibration clip, the produc
 ### VR session recovery on AFTKA
 
 An injected surface failure during synthetic AVC playback left the replacement Android view without a texture for three seconds. Recreating EGL in the existing view delivered frames by the first 250 ms sample. The 2160p target, paused seek from 1.3 to 11.3 seconds, cancel, resume, menu and return to camera after timeout passed with injected keys. This isolates rendering recovery and does not establish what originally disabled VR for a scene or test AV1 network recovery.
+
+### High pitch on Fire TV Stick 4K Max (AFTKA)
+
+With a looping synthetic 2160 × 1080 AVC 60 fps clip, no controls visible and a 3840 × 2160 render target, the last two-second GL sample from each 6.5-second interval was as follows. Moving pitch ranged from 34° to 58° in each direction.
+
+| View | Previous fps | Updated fps |
+| --- | ---: | ---: |
+| Fixed +58° | 10 | 59 |
+| Fixed −58° | 10 | 43 |
+| Level | 47 | 46 |
+| Horizontal movement | 39 | 45 |
+| Upward region, moving | 9 | 56 |
+| Downward region, moving | 9 | 56 |
+
+A preliminary run stopped in Android's RenderThread while allocating a hardware bitmap (fence wait failure). The paired runs completed. These samples measure new textures latched, not display scanout or sustained throughput. Loop boundaries, background work and GPU load can affect results. No AV1 server stream was involved in this comparison.
+
+The graded 128 × 72 mesh passed a host GLES2 gradient test of 893,711 rays at 61 pitches from −60° to +60° and a JVM triangle-centre longitude check at 58°. The fast path covers bounded spherical VR180 with lens correction set to zero.

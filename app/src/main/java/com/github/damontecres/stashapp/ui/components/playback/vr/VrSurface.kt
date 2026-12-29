@@ -221,8 +221,12 @@ internal class VrSurface(
             target = height
             holder.setFixedSize(height * 16 / 9, height)
         }
-        requestRender()
+        // During playback the next decoder frame uses the latest camera position.
+        // Avoid drawing the previous UHD image again between consecutive video frames.
+        if (!player.isPlaying || android.os.SystemClock.uptimeMillis() - lastFrameMs > 40) requestRender()
     }
+
+    @Volatile private var lastFrameMs = 0L
 
     // Main thread. Never clear a newer surface installed by PlayerSurface.
     fun close() {
@@ -280,6 +284,7 @@ internal class VrSurface(
             previous?.setOnFrameAvailableListener(null)
             next.setOnFrameAvailableListener({
                 if (!closed) {
+                    lastFrameMs = android.os.SystemClock.uptimeMillis()
                     if (pending.getAndSet(true)) skipped.incrementAndGet() else requestRender()
                 }
             }, handler)
