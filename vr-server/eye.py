@@ -16,8 +16,19 @@ from pathlib import Path
 
 BASE = os.environ.get("STASH_URL", "").rstrip("/")
 ROUTE = re.compile(r"/eye/([0-9]{1,12})/(left|right)/(h264|hevc|av1)/(index\.m3u8|init\.mp4|[0-9]{1,7}\.m4s)")
+# The TV requests segments ahead of its playhead. Allow for that lead on rewind.
+EXTRA_SECONDS = 300
+PLAYER_LEAD_SECONDS = 60
 LOCK = threading.Lock()
 current = None
+
+
+def ram_cache(mounts):
+    for line in mounts.splitlines():
+        _, target, fs, options, *_ = line.split()
+        if target == "/tmp":
+            return fs == "tmpfs" and "noswap" in options.split(",")
+    return False
 
 
 def geometry(width, height, side):
@@ -47,9 +58,11 @@ class Stream:
         self.rate = str(rate)
         self.gop = round(rate * 2)
         self.step = self.gop / float(rate)
+        self.ahead = 8 + math.ceil(EXTRA_SECONDS / self.step)
+        self.behind = 3 + math.ceil((EXTRA_SECONDS + PLAYER_LEAD_SECONDS) / self.step)
         self.count = math.ceil(self.duration / self.step - 0.00001)
         self.last = time.monotonic()
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = tempfile.TemporaryDirectory(dir="/tmp")
         self.root = Path(self.temp.name)
         self.proc = None
         self.paused = False
@@ -73,7 +86,7 @@ class Stream:
 
     def launch(self, index):
         self.stop()
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = tempfile.TemporaryDirectory(dir="/tmp")
         self.root = Path(self.temp.name)
         self.start = index
         self.paused = False
@@ -98,7 +111,7 @@ class Stream:
     def throttle(self):
         if self.proc is None or self.proc.poll() is not None:
             return
-        ahead = (self.root / f"{self.wanted + 8}.m4s").exists()
+        ahead = time.monotonic() - self.last > 75 or (self.root / f"{self.wanted + self.ahead}.m4s").exists()
         if ahead != self.paused:
             self.proc.send_signal(signal.SIGSTOP if ahead else signal.SIGCONT)
             self.paused = ahead
@@ -124,7 +137,7 @@ class Stream:
                 raise TimeoutError()
             time.sleep(.04)
         for part in self.root.glob("*.m4s"):
-            if int(part.stem) < index - 3:
+            if int(part.stem) < index - self.behind:
                 part.unlink()
         self.last = time.monotonic()
         return "video/mp4", path.read_bytes()
@@ -136,7 +149,7 @@ def maintain():
         time.sleep(.3)
         with LOCK:
             if current:
-                if time.monotonic() - current.last > 75:
+                if time.monotonic() - current.last > 75 + EXTRA_SECONDS:
                     current.stop()
                     current = None
                 else:
@@ -186,6 +199,8 @@ class Server(ThreadingHTTPServer):
 
 
 if __name__ == "__main__":
+    if not ram_cache(Path("/proc/mounts").read_text()):
+        raise SystemExit("VR cache requires a noswap tmpfs at /tmp")
     KEY = Path("/app/key").read_text().strip()
     if not BASE or not os.environ["TV_IP"] or len(KEY) < 32:
         raise SystemExit("Missing pairing configuration")

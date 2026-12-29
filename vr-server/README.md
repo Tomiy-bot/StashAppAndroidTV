@@ -17,7 +17,11 @@ Copy eye.py and deploy.sh to a new persistent directory on the Docker host. In t
 HOST_IP=SERVER_IP TV_IP=STICK_IP APP_DIR="$PWD" STASH_CONTAINER=stash-s6 sh deploy.sh
 ```
 
-The service mounts only this directory read-only. Keep unrelated files out of it. It generates a key in that directory, requires the paired TV address and key, and uses a 192 MiB temporary filesystem. Old fragments expire as playback advances. The process pauses when ahead and releases its working files after 75 seconds without requests.
+The service mounts only this directory read-only. Keep unrelated files out of it. It generates a key in that directory, requires the paired TV address and key, and uses a 2 GiB RAM-only cache within a 3 GiB container limit. Linux must support tmpfs with noswap. The local Docker volume stash-vr-eye-ram holds mount configuration. The service checks the mount on startup and refuses disk-backed or swappable storage.
+
+## Seek buffer
+
+The server encodes approximately 316 seconds ahead of the most recently requested segment and retains approximately 366 seconds behind it, allowing for about a minute of player read-ahead. Memory is allocated as fragments arrive. The five-minute window takes time to fill and depends on encoding speed. Seeking beyond cached segments can restart encoding and clear the previous window. The encoder pauses when ahead or idle for 75 seconds. After 375 seconds without requests the cache is discarded. Changing scene, eye or codec replaces the cache. The TV buffer indicator measures only downloaded media. Direct playback and ordinary Stash streams are unchanged.
 
 Install the debug APK first. With an authorized ADB connection, run the following from the vr-server directory on the development machine. Use the same host directory as above. The pairing script requires a trusted SSH host key and read permission on the key file.
 
