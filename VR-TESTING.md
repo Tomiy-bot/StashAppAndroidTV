@@ -110,3 +110,19 @@ AV1 ran first after the application started. The order and warm-up differ so the
 A 70-second AV1 repeat with panning averaged 57.74 fps including startup and 59.9 over the final 20 seconds. A separate SurfaceFlinger sample during this run measured 59.62 fps over 28.35 seconds, with nine intervals over 25 ms and a longest interval of 35.54 ms. These are near-source rates after warm-up, with occasional missed refreshes. The tests do not establish thermal stability for a full movie.
 
 A fault injection test made only AV1 and HEVC unavailable to the test player. It requested AV1 → HEVC → H.264 and reached ready while paused at 8.4 seconds. Switching to the right eye kept H.264 without restarting the failed codecs. All 57 JVM tests and three companion tests passed.
+
+## UHD output on the first-generation Stick 4K Max
+
+The paired debug APK (d1df2568) ran fixed UHD at the same 12 Mbps single-eye input as the 1080p comparison. The Stick advertised 3840 × 2160 at 59.94 Hz with a 1920 × 1080 Android UI override. SurfaceFlinger confirmed a separate 3840 × 2160 RGBx video buffer for all three codecs. This increases the resolution of the perspective rendering. The source texture still contains one 1920 × 1920 eye.
+
+Each 40-second test used the hardware decoder with the overlay enabled, a fixed camera, a privacy cover and muted audio. The figures below average 20 two-second GL readings. The first run used Auto and selected AV1, followed by manually selected HEVC and H.264. Startup and test order can affect this comparison.
+
+| Codec | Mean GL fps over 40 s | Final 20 s | Two-second range | Media3 drops |
+| --- | ---: | ---: | ---: | ---: |
+| AV1 | 50.50 | 56.4 | 32–60 | 16 |
+| HEVC | 59.50 | 59.8 | 56–60 | 0 |
+| H.264 | 59.85 | 59.7 | 59–60 | 0 |
+
+All three reported zero rebuffer events. Independent compositor readings over shorter windows measured 41.93 fps early and 55.21 later for AV1, 59.06 for HEVC and 59.94 for H.264. The H.264 window covered 611 frames with no interval exceeding 18 ms. These are short trials of one source, with no full-movie thermal test.
+
+A 70-second AV1 repeat without live compositor polling averaged 53.77 fps, with one Media3 drop and no rebuffer events. The first reading was 28 fps. Camera movement coincided with readings down to 49 fps. The last 20 seconds averaged 59.6 fps. The repeat confirms that the first run’s low initial rate was also present without display sampling. For AV1, FullHD provides more consistent performance. For UHD, try HEVC or H.264.
