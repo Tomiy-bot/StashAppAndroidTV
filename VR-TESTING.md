@@ -49,3 +49,18 @@ The Stick run bypassed server login, the normal More menu and physical remote di
 ```sh
 adb -s FIRE_TV_IP:5555 shell dumpsys meminfo com.github.damontecres.stashapp.debug
 ```
+
+## Performance overlay and fallback verification
+
+The updated suite has 52 JVM tests including six server selection tests. A temporary Android instrumentation package exercised the production switch function on the AFTKA. Two missing local HLS manifests triggered 4K → 1080p → direct. The first AVC frame appeared paused at 2200 ms, matching the starting position. This simulated missing media and did not test a prolonged network stall.
+
+Short local 60 fps measurements with the overlay enabled follow. Normal playback uses Media3 output counters. VR columns show frames acquired by the GL renderer per second. Neither measures physical screen refresh.
+
+| Synthetic input | Normal | VR 1080p | VR 720p | VR 540p | Adaptive |
+| --- | ---: | ---: | ---: | ---: | --- |
+| AVC 2160×1080, 6.1 Mbps | 60 | 33 | 59 | — | 59 at 720p |
+| HEVC 3840×1920, 24.3 Mbps | 60 | 28 | 56 | 54 | 52 at 540p |
+
+The MediaTek hardware decoders delivered about 60 fps with zero reported player drops. The HEVC run used approximately 227–233 MiB PSS. AVC at 1080p VR with the overlay disabled reached 37 fps. The large gap persisted without network activity or server encoding. Frame acquisition and projection could not keep up at Full HD. For this device try fixed HD first. Results vary with source and load.
+
+Separate server-local probes verified Quick Sync H.264 with native Stash v0.32 HLS at original UHD, the scaled 4K preset and Full HD. Short synthetic VAAPI tests also succeeded for HEVC and AV1. The probes did not test streaming the same material through the Stick or sustained encoding under load.

@@ -19,6 +19,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.TsExtractor
 import androidx.preference.PreferenceManager
 import com.github.damontecres.stashapp.StashExoPlayer.Companion.getInstance
+import com.github.damontecres.stashapp.playback.PlaybackTraffic
 import com.github.damontecres.stashapp.proto.PlaybackBackend
 import com.github.damontecres.stashapp.proto.PlaybackHttpClient
 import com.github.damontecres.stashapp.proto.PlaybackPreferences
@@ -37,6 +38,9 @@ import timber.log.Timber
 class StashExoPlayer private constructor() {
     companion object {
         private const val TAG = "StashExoPlayer"
+        private var traffic = PlaybackTraffic()
+
+        internal fun networkBytes(player: Player) = if (player === instance) traffic.bytes else 0L
 
         private val analyticsListeners: MutableList<AnalyticsListener> = mutableListOf()
         private val listeners: MutableList<Player.Listener> = mutableListOf()
@@ -114,16 +118,19 @@ class StashExoPlayer private constructor() {
                     playbackPreferences.mpvPreferences.gpuNext,
                 )
             } else {
+                traffic = PlaybackTraffic()
                 val dataSourceFactory =
                     when (httpClient) {
                         PlaybackHttpClient.OKHTTP -> {
                             OkHttpDataSource
                                 .Factory(server.streamingOkHttpClient)
+                                .setTransferListener(traffic)
                         }
 
                         else -> {
                             DefaultHttpDataSource
                                 .Factory()
+                                .setTransferListener(traffic)
                                 .setConnectTimeoutMs(5_000)
                                 .setReadTimeoutMs(30_000)
                                 .setUserAgent(StashClient.createUserAgent(context))

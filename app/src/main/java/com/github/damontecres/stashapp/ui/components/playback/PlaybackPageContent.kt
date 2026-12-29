@@ -98,6 +98,7 @@ import com.github.damontecres.stashapp.playback.TrackSupport
 import com.github.damontecres.stashapp.playback.TrackSupportReason
 import com.github.damontecres.stashapp.playback.TrackType
 import com.github.damontecres.stashapp.playback.TranscodeDecision
+import com.github.damontecres.stashapp.playback.advanceServerStream
 import com.github.damontecres.stashapp.playback.checkForSupport
 import com.github.damontecres.stashapp.playback.maybeMuteAudio
 import com.github.damontecres.stashapp.playback.switchToTranscode
@@ -692,6 +693,22 @@ fun PlaybackPageContent(
     var videoDecoder by remember { mutableStateOf<String?>(null) }
     var audioDecoder by remember { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(player, currentScene?.streamDecision) {
+        if (currentScene?.streamDecision?.remaining.isNullOrEmpty()) return@LaunchedEffect
+        var waiting = 0
+        while (true) {
+            kotlinx.coroutines.delay(1000)
+            if (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) {
+                if (++waiting >= 20) {
+                    player.advanceServerStream(context)
+                    waiting = 0
+                }
+            } else {
+                waiting = 0
+            }
+        }
+    }
+
     LaunchedEffect(player) {
         viewModel.init(
             server,
@@ -730,6 +747,7 @@ fun PlaybackPageContent(
                         currentScene?.item?.id,
                         error.errorCode,
                     )
+                    if (player.advanceServerStream(context)) return
                     val showError =
                         when (error.errorCode) {
                             PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
@@ -1000,6 +1018,11 @@ fun PlaybackPageContent(
                                 showDebugInfo = !showDebugInfo
                             }
 
+                            PlaybackAction.Performance -> {
+                                vr?.configure(vr.prefs.copy(performance = !vr.prefs.performance))
+                                controllerViewState.hideControls()
+                            }
+
                             PlaybackAction.VrFlat -> {
                                 vr?.choose(Mode.Menu)
                             }
@@ -1057,7 +1080,10 @@ fun PlaybackPageContent(
                                 if (useVideoFilters) {
                                     put("Set video filters", PlaybackAction.ShowVideoFilterDialog)
                                 }
-                                if (vr != null) put("VR Flat Mode", PlaybackAction.VrFlat)
+                                if (vr != null) {
+                                    put("VR Flat Mode", PlaybackAction.VrFlat)
+                                    put(if (vr.prefs.performance) "Hide performance" else "Show performance", PlaybackAction.Performance)
+                                }
                                 put("Details", PlaybackAction.ShowSceneDetails)
                             },
                         ),

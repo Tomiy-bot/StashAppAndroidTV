@@ -55,6 +55,7 @@ internal fun VrSession.rows(): List<Option> =
         add(Option("Disable VR • Normal playback") { choose(Mode.Normal) })
         adjust("Zoom   ${v.zoom}%") { v.copy(zoom = (v.zoom + it * 10).coerceIn(100, 400)) }
         add(Option("Reset view") { view = v.copy(yaw = 0.0, pitch = 0.0, zoom = 100) })
+        add(Option("Performance overlay   ${if (p.performance) "On" else "Off"}", true) { configure(p.copy(performance = !p.performance)) })
         adjust("Projection   ${v.projection}  ${v.horizontal}°") {
             val next = v.projection.cycle(it)
             v.copy(
@@ -99,6 +100,7 @@ internal fun VrPanel(
     session: VrSession,
     decoder: String?,
 ) {
+    PerformanceOverlay(session, decoder)
     if (session.mode == Mode.Camera || session.mode == Mode.Viewing) {
         var hint by remember(session, session.mode) { mutableStateOf(true) }
         LaunchedEffect(session, session.mode) {
@@ -158,7 +160,7 @@ internal fun VrPanel(
                 )
                 if (decoder != null) Text(decoder, color = colors.onSurface, style = type.bodySmall, maxLines = 1)
                 Text(
-                    "${session.actualHeight}p • ${session.fps} fps • ${session.dropped} dropped",
+                    "${session.actualHeight}p • ${session.fps} fps • ${session.dropped} missed (est.)",
                     color = colors.onSurface,
                     style = type.bodySmall,
                 )

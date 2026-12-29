@@ -45,6 +45,7 @@ import com.github.damontecres.stashapp.suppliers.DataSupplierOverride
 import com.github.damontecres.stashapp.suppliers.FilterArgs
 import com.github.damontecres.stashapp.ui.ComposeUiConfig
 import com.github.damontecres.stashapp.ui.FilterViewModel
+import com.github.damontecres.stashapp.ui.compat.detectTvDevice
 import com.github.damontecres.stashapp.ui.components.CircularProgress
 import com.github.damontecres.stashapp.ui.components.ItemOnClicker
 import com.github.damontecres.stashapp.ui.components.playback.PlaybackPageContent
@@ -113,6 +114,7 @@ fun PlaybackPage(
                     uiConfig.preferences.playbackPreferences.streamChoice,
                     uiConfig.preferences.playbackPreferences.transcodeAboveResolution,
                     CodecSupport.getSupportedCodecs(uiConfig.preferences.playbackPreferences),
+                    serverFirst = detectTvDevice && uiConfig.preferences.playbackPreferences.playbackBackend == PlaybackBackend.EXO_PLAYER,
                 )
             }
         val media =
@@ -329,6 +331,7 @@ private fun convertToMediaItem(
                 prefs.streamChoice,
                 prefs.transcodeAboveResolution,
                 CodecSupport.getSupportedCodecs(prefs),
+                serverFirst = detectTvDevice && prefs.playbackBackend == PlaybackBackend.EXO_PLAYER,
             )
         return buildMediaItem(context, decision, scene) {
             setTag(PlaylistFragment.MediaItemTag(scene, decision))
@@ -345,6 +348,7 @@ private fun convertToMediaItem(
                 prefs.streamChoice,
                 prefs.transcodeAboveResolution,
                 CodecSupport.getSupportedCodecs(prefs),
+                serverFirst = detectTvDevice && prefs.playbackBackend == PlaybackBackend.EXO_PLAYER,
             )
         val mediaItem =
             buildMediaItem(context, decision, scene) {

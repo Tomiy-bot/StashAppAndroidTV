@@ -17,6 +17,36 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 class VrTest {
+    @Test fun detectSilentFrameLoss() {
+        assertTrue(projectionBehind(60, 33, 0))
+        assertTrue(projectionBehind(60, 52, 0))
+        assertFalse(projectionBehind(60, 59, 0))
+        assertFalse(projectionBehind(0, 0, 0))
+        assertFalse(projectionBehind(24, 23, 0))
+        assertEquals(60, frameRate(120, 2001))
+        assertEquals(0, frameRate(-1, 2000))
+    }
+
+    @Test fun distinguishStreamRequests() {
+        val direct =
+            com.github.damontecres.stashapp.playback.StreamDecision(
+                "test",
+                com.github.damontecres.stashapp.playback.TranscodeDecision.DirectPlay,
+                com.github.damontecres.stashapp.proto.StreamChoice.HLS,
+                true,
+                true,
+                true,
+            )
+        assertEquals("Direct play", streamDescription(direct))
+        val forced =
+            direct.copy(
+                transcodeDecision =
+                    com.github.damontecres.stashapp.playback.TranscodeDecision
+                        .ForcedTranscode("HLS (1080p)"),
+            )
+        assertEquals("Transcode request • HLS (1080p)", streamDescription(forced))
+    }
+
     @Test fun perspective() {
         val v = VrView()
         assertEquals(1.0, v.tangent(1.6), 1e-8)

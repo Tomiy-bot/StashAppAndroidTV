@@ -65,7 +65,10 @@ data class StreamDecision(
     val videoSupported: Boolean,
     val audioSupported: Boolean,
     val containerSupported: Boolean,
-)
+    val remaining: List<TranscodeDecision> = emptyList(),
+) {
+    fun nextStream(): StreamDecision? = remaining.firstOrNull()?.let { copy(transcodeDecision = it, remaining = remaining.drop(1)) }
+}
 
 fun buildMediaItem(
     context: Context,
@@ -160,6 +163,7 @@ fun getStreamDecision(
     streamChoice: StreamChoice,
     alwaysTranscodeAbove: Resolution,
     supportedCodecs: CodecSupport = CodecSupport.getSupportedCodecs(context),
+    serverFirst: Boolean = false,
 ): StreamDecision {
     Log.d(
         TAG,
@@ -190,6 +194,24 @@ fun getStreamDecision(
             audioSupported,
             containerSupported,
         )
+    }
+
+    if (serverFirst && mode == PlaybackMode.Choose && streamChoice == StreamChoice.HLS && alwaysTranscodeAbove == Resolution.UNSPECIFIED) {
+        val options =
+            serverStreams(scene) { w, h ->
+                HardwareVideo.supports("video/avc", w, h, scene.frameRate?.takeIf { it > 0 } ?: -1.0)
+            }
+        if (options.isNotEmpty()) {
+            return StreamDecision(
+                scene.id,
+                options.first(),
+                streamChoice,
+                videoSupported,
+                audioSupported,
+                containerSupported,
+                options.drop(1),
+            )
+        }
     }
 
     if (mode == PlaybackMode.Choose) {

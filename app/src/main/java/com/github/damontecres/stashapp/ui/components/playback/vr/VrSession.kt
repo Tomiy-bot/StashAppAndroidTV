@@ -72,6 +72,7 @@ internal class VrSession(
     var actualHeight by mutableIntStateOf(1080)
     var adaptive by mutableIntStateOf(1080)
     var dropped by mutableIntStateOf(0)
+    var statistics by mutableStateOf("Sampling playback…")
     var fps by mutableIntStateOf(0)
     var surface: VrSurface? = null
     var motion = Motion()
@@ -272,6 +273,7 @@ internal fun rememberVr(
         val ratio = (scene.videoWidth ?: session.size.width).toDouble() / (scene.videoHeight ?: session.size.height).coerceAtLeast(1)
         detect(labels.joinToString(" "), ratio, layout, format?.projectionData != null)?.let(session::suggest)
     }
+    Monitor(session, state)
     BackHandler(session.controlling) { session.back() }
     LaunchedEffect(session, session.running) {
         if (!session.running) return@LaunchedEffect
@@ -306,25 +308,6 @@ internal fun VrVideo(
     val height = minOf(session.height, maxHeight)
     LaunchedEffect(session, height) {
         session.actualHeight = height
-        var last = android.os.SystemClock.elapsedRealtime()
-        var drops = player.videoDecoderCounters?.droppedBufferCount ?: 0
-        while (true) {
-            delay(2000)
-            if (player.isReleased) break
-            val surface = session.surface ?: continue
-            val now = android.os.SystemClock.elapsedRealtime()
-            session.fps = (1000L * surface.images.getAndSet(0) / (now - last).coerceAtLeast(1)).toInt()
-            last = now
-            val counters = player.videoDecoderCounters
-            counters?.ensureUpdated()
-            val total = counters?.droppedBufferCount ?: 0
-            val missed = (total - drops).coerceAtLeast(0) + surface.skipped.getAndSet(0)
-            session.dropped += missed
-            if (missed >= 6 && session.prefs.quality == Quality.Adaptive) {
-                session.adaptive = if (session.adaptive > 720) 720 else 540
-            }
-            drops = total
-        }
     }
     key(session) {
         AndroidView(

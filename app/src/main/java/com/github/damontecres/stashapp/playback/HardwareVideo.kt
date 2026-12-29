@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal object HardwareVideo {
     private val cache = ConcurrentHashMap<String, Boolean>()
 
-    private fun supports(
+    fun supports(
         mime: String,
         width: Int,
         height: Int,
