@@ -9,13 +9,33 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.ResolvingDataSource
 import java.io.File
 
-enum class EyeCodec { Off, H264, HEVC, AV1 }
+enum class EyeCodec { Off, Auto, AV1, HEVC, H264 }
+
+internal fun EyeCodec.candidates(): List<EyeCodec> =
+    when (this) {
+        EyeCodec.Off -> emptyList()
+        EyeCodec.Auto -> listOf(EyeCodec.AV1, EyeCodec.HEVC, EyeCodec.H264)
+        else -> listOf(this)
+    }
 
 data class EyeStream(
     val original: MediaItem,
-    val codec: EyeCodec,
+    val preference: EyeCodec,
+    val codecs: List<EyeCodec>,
     val right: Boolean,
-)
+    val endpoint: String,
+) {
+    val codec get() = codecs.first()
+
+    // Keep the remaining order on the media item so recomposition cannot
+    // restart a failed encoder when Media3 announces a transition.
+    fun next(): EyeStream? = if (codecs.size > 1) copy(codecs = codecs.drop(1)) else null
+
+    fun url(): String {
+        val side = if (right) "right" else "left"
+        return "$endpoint/$side/${codec.name.lowercase()}/index.m3u8"
+    }
+}
 
 internal class EyeServer private constructor(
     private val host: String,
@@ -48,14 +68,7 @@ internal class EyeServer private constructor(
             }
         }
 
-    fun url(
-        scene: String,
-        codec: EyeCodec,
-        right: Boolean,
-    ): String {
-        val side = if (right) "right" else "left"
-        return "http://$host:19998/eye/$scene/$side/${codec.name.lowercase()}/index.m3u8"
-    }
+    fun endpoint(scene: String) = "http://$host:19998/eye/$scene"
 }
 
 private fun Player.replaceSource(item: MediaItem) {
@@ -66,10 +79,34 @@ private fun Player.replaceSource(item: MediaItem) {
     prepare()
 }
 
-internal fun Player.restorePacked(failed: Boolean): Boolean {
+private fun Player.switchEye(
+    tag: PlaylistFragment.MediaItemTag,
+    eye: EyeStream,
+) {
+    replaceSource(
+        eye.original
+            .buildUpon()
+            .setUri(eye.url())
+            .setMimeType(MimeTypes.APPLICATION_M3U8)
+            .setTag(tag.copy(eye = eye, eyeFailed = false))
+            .build(),
+    )
+}
+
+internal fun Player.leaveEyeStream(failed: Boolean): Boolean {
     val tag = currentMediaItem?.localConfiguration?.tag as? PlaylistFragment.MediaItemTag ?: return false
-    val original = tag.eye?.original ?: return false
-    replaceSource(original.buildUpon().setTag(tag.copy(eye = null, eyeFailed = failed)).build())
+    val eye = tag.eye ?: return false
+    val next = if (failed) eye.next() else null
+    if (next != null) {
+        switchEye(tag, next)
+    } else {
+        replaceSource(
+            eye.original
+                .buildUpon()
+                .setTag(tag.copy(eye = null, eyeFailed = failed))
+                .build(),
+        )
+    }
     return true
 }
 
@@ -83,17 +120,15 @@ internal fun Player.selectEye(
     val tag = current.localConfiguration?.tag as? PlaylistFragment.MediaItemTag ?: return
     if (tag.item.id != sceneId || !sceneId.matches(Regex("[0-9]{1,12}"))) return
     if (codec == EyeCodec.Off) {
-        restorePacked(false)
+        leaveEyeStream(false)
         return
     }
-    val eye = EyeStream(tag.eye?.original ?: current, codec, right)
-    if (tag.eye == eye) return
-    replaceSource(
-        eye.original
-            .buildUpon()
-            .setUri(server.url(sceneId, codec, right))
-            .setMimeType(MimeTypes.APPLICATION_M3U8)
-            .setTag(tag.copy(eye = eye, eyeFailed = false))
-            .build(),
-    )
+    val active = tag.eye
+    val eye =
+        if (active?.preference == codec) {
+            active.copy(right = right)
+        } else {
+            EyeStream(active?.original ?: current, codec, codec.candidates(), right, server.endpoint(sceneId))
+        }
+    if (active != eye) switchEye(tag, eye)
 }

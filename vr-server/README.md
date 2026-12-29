@@ -29,6 +29,6 @@ Restart the debug app and use the exact HTTP server address with port 9998. The 
 
 ## Operate
 
-Use automatic HLS and enable VR180 SBS. Select **Server eye** in VR controls. Off restores packed playback. A failed companion request returns to the preceding Stash stream. If the Stick changes IP, recreate only the companion with the new IP. To update the service, stop and remove only the stash-vr-eye container, replace the scripts and run deploy.sh again with the same directory and key. To remove the service, select Off and remove the stash-vr-eye container. The Stash container and its library do not require changes.
+Use automatic HLS and enable VR180 SBS. Select **Server eye** in VR controls. Auto selects AV1 first, HEVC second and H.264 last. Off restores packed playback. After all automatic choices or a manually selected codec fail, playback returns to the preceding Stash stream. If the Stick changes IP, recreate only the companion with the new IP. To update the service, stop and remove only the stash-vr-eye container, replace the scripts and run deploy.sh again with the same directory and key. To remove the service, select Off and remove the stash-vr-eye container. The Stash container and its library do not require changes.
 
 Run `python3 -m unittest` in this directory for local route, geometry and playlist checks.

@@ -35,7 +35,7 @@ enum class Mode { Normal, Prompt, Camera, Menu, Viewing }
 @Serializable
 data class Defaults(
     val performance: Boolean = true,
-    val eyeCodec: EyeCodec = EyeCodec.H264,
+    val eyeCodec: EyeCodec = EyeCodec.Auto,
     val detection: Detection = Detection.Ask,
     val sensitivity: Int = 3,
     val inverted: Boolean = false,
