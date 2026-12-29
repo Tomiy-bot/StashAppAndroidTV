@@ -21,12 +21,16 @@ Open a VR180 side-by-side scene. Accept the prompt or open the playback controls
 | Remote | In camera mode |
 | --- | --- |
 | D-pad | Tap to nudge. Hold to accelerate. Release to slow down. Works on a paused image. |
-| OK or Menu | Open the VR panel. Use up/down to select, left/right to adjust and OK to activate. |
+| OK | Open the playback bar with Play/Pause selected. Left/Right moves between actions and OK activates the selected button. |
+| Up from the bar | Focus the timeline. Left/Right previews a new time. OK jumps. Back or Down cancels. |
+| Menu | Open VR settings. Up/Down selects a setting, Left/Right adjusts it and OK activates it. |
 | Play/Pause | Toggle playback |
 | Rewind / Fast Forward | Seek by the player's configured intervals |
 | Back | Leave camera control while keeping the projected view. Ordinary playback keys work again. Open More to re-enter. |
 
-The panel includes play, pause and both seek directions for basic remotes. Adjust **Zoom** with left/right. **Reset view** centers the camera and returns zoom to 100%. **Save current view** creates a bookmark independent of the last position. **Restore saved view** recalls it. Back from the panel or 12 seconds of inactivity returns to the camera. **Disable VR • Normal playback** restores the ordinary player surface and remembers that choice for this scene.
+The playback bar shows elapsed time, total duration, played and buffered progress. Use the rewind and forward buttons for the configured intervals. On the timeline, tap for 10-second steps or hold to increase steps to 30 and then 60 seconds. Only OK commits the preview. Paused playback stays paused. The bar returns to the camera after 10 seconds of inactivity and discards any pending jump. Seeking requires a seekable item with a known duration.
+
+Select **VR settings** on the bar for the full panel, including on remotes without Menu. Adjust **Zoom** with left/right. **Reset view** centers the camera and returns zoom to 100%. **Save current view** creates a bookmark independent of the last position. **Restore saved view** recalls it. Back from the panel or 12 seconds of inactivity returns to the camera. **Disable VR • Normal playback** restores the ordinary player surface and remembers that choice for this scene.
 
 Detection defaults to Ask. Off disables prompts and automatic activation. Auto enables strong matches and asks on ambiguous ones. Ignoring a prompt leaves the movie alone. Manual choices and the last camera view are stored locally by server URL and scene ID. The default eye and horizontal field of view apply to new scenes. Sensitivity, inverted vertical movement, detection and quality apply across servers. Use the scene controls to override the defaults.
 
@@ -50,18 +54,18 @@ Media3 continues to own the media items, audio clock, captions, speed, seeking a
 
 ### Live performance overlay
 
-The overlay starts visible on TV. Toggle it under **More → Hide performance / Show performance** in ordinary playback or **OK → Performance overlay** in camera mode. The choice persists locally. It updates every two seconds and reports technical data only.
+The overlay starts visible on TV. Toggle it under **More → Hide performance / Show performance** in ordinary playback or **OK → VR settings → Performance overlay** in camera mode. The choice persists locally. It updates every two seconds and reports technical data only.
 
 - **Direct play / Transcode request** shows what the app requested. A server may remux, copy a track or reuse a previously generated file. This is not a server process monitor.
 - **File** comes from Stash. **Input** is the track received by Media3, with nominal frame rate and average bitrate when available. The final line names the decoder.
 - **Network** measures this player's HTTP payload received in the sample interval. HLS transfers in bursts. Zero network traffic with a full buffer can be normal. Buffering events can include seeks.
 - **Player** counts frames sent to the video surface and drops reported by Media3. **Output** shows the VR target, new images latched per second and estimated misses, excluding camera-only redraws. A persistent gap with a healthy buffer points to VR rendering. Neither counter measures TV scanout.
 
-Adaptive for packed sources starts at 1080p and can step down to 720p then 540p. After warm-up it looks for two consecutive slow two-second samples while the player is running with more than 500 ms buffered. It now catches silent frame loss when the renderer takes fewer than 92% of sent frames, as well as six or more coalesced callbacks per interval. Fixed options are Low (540p), HD (720p), FullHD (1080p) and UHD (2160p), capped by reported display modes. For 60 fps material on a first-generation Max, try HD to skip the initial adjustment.
+UHD (2160p) is the default VR output, capped by the available display modes. When explicitly selected, Adaptive for packed sources starts at 1080p and can step down to 720p then 540p. After warm-up it looks for two consecutive slow two-second samples while the player is running with more than 500 ms buffered. It now catches silent frame loss when the renderer takes fewer than 92% of sent frames, as well as six or more coalesced callbacks per interval. Fixed options are Low (540p), HD (720p), FullHD (1080p) and UHD (2160p), capped by reported display modes. For 60 fps material on a first-generation Max, try HD to skip the initial adjustment.
 
 ### Single-eye server playback
 
-For a paired TV using automatic HLS, choose Sphere, 180° horizontal and SBS or HalfSBS. Press OK in camera mode and adjust **Server eye • VR180 SBS**. Auto (default) tries AV1, then HEVC (H.265), then H.264. A playback error or about 20 seconds of continuous buffering while playing advances to the next codec at the same position. The current item keeps its working codec across eye changes. A lower rendering frame rate alone does not trigger a codec switch. Selecting AV1, HEVC or H264 manually pins that codec. Off disables extraction. The setting is saved. The overlay displays the active codec and physical eye. Eye selection and swapping request a new stream. Switching or seeking can take a few seconds. Off, disabling VR or selecting a different projection restores the original packed source.
+For a paired TV using automatic HLS, choose Sphere, 180° horizontal and SBS or HalfSBS. Press OK in camera mode, select **VR settings** and adjust **Server eye • VR180 SBS**. Auto (default) tries AV1, then HEVC (H.265), then H.264. A playback error or about 20 seconds of continuous buffering while playing advances to the next codec at the same position. The current item keeps its working codec across eye changes. A lower rendering frame rate alone does not trigger a codec switch. Selecting AV1, HEVC or H264 manually pins that codec. Off disables extraction. The setting is saved. The overlay displays the active codec and physical eye. Eye selection and swapping request a new stream. Switching or seeking can take a few seconds. Off, disabling VR or selecting a different projection restores the original packed source.
 
 The [optional Intel Quick Sync companion](vr-server/README.md) crops the selected eye before encoding. The TV receives 1920 × 1920 for a 3840 × 1920 packed reference, then performs perspective correction at the selected output quality. Adaptive starts at 720p on this path and waits for 20 seconds of playback before considering 540p. Choose HD for fixed 720p. After the available codecs fail the player returns to Stash, leaving the server-eye option off for that scene session until selected again. Unpaired installations use standard playback.
 

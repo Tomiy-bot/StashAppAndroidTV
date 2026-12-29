@@ -126,3 +126,7 @@ Each 40-second test used the hardware decoder with the overlay enabled, a fixed 
 All three reported zero rebuffer events. Independent compositor readings over shorter windows measured 41.93 fps early and 55.21 later for AV1, 59.06 for HEVC and 59.94 for H.264. The H.264 window covered 611 frames with no interval exceeding 18 ms. These are short trials of one source, with no full-movie thermal test.
 
 A 70-second AV1 repeat without live compositor polling averaged 53.77 fps, with one Media3 drop and no rebuffer events. The first reading was 28 fps. Camera movement coincided with readings down to 49 fps. The last 20 seconds averaged 59.6 fps. The repeat confirms that the first run’s low initial rate was also present without display sampling. For AV1, FullHD provides more consistent performance. For UHD, try HEVC or H.264.
+
+## On-screen VR transport controls
+
+The AFTKA test used a local synthetic 12-second AVC calibration clip, the production VR panel and an isolated focused Compose window. In the initial overlay harness some injected keys did not reach the controls. The focused run used Android D-pad events and confirmed UHD Auto defaults, 2160p rendering, OK to open, pause, timeline preview at 11.3 seconds while the player remained at 1.3 seconds, OK to seek while paused, Back to cancel the next preview, resume, opening VR settings, return to camera and 10-second auto-hide. The test did not exercise the entire library navigation flow or physical remote hardware. JVM tests also cover hold acceleration, clamping, time labels and direct seek dispatch.

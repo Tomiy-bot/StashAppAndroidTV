@@ -110,6 +110,10 @@ internal fun VrPanel(
     decoder: String?,
 ) {
     PerformanceOverlay(session, decoder)
+    if (session.mode == Mode.Controls) {
+        TransportBar(session)
+        return
+    }
     if (session.mode == Mode.Camera || session.mode == Mode.Viewing) {
         var hint by remember(session, session.mode) { mutableStateOf(true) }
         LaunchedEffect(session, session.mode) {
@@ -120,7 +124,7 @@ internal fun VrPanel(
             Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.TopCenter) {
                 Text(
                     if (session.mode == Mode.Camera) {
-                        "D-pad  Look around     OK  VR controls     Back  Leave camera"
+                        "D-pad  Look around     OK  Playback     Menu  VR settings     Back  Leave camera"
                     } else {
                         "Camera off     More → VR Flat Mode to adjust or disable"
                     },

@@ -17,6 +17,50 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 class VrTest {
+    @Test fun uhdDefaultsAndTimelineLabels() {
+        assertEquals(Quality.UHD, Defaults().quality)
+        assertEquals(com.github.damontecres.stashapp.playback.EyeCodec.Auto, Defaults().eyeCodec)
+        assertEquals("--:--", timeLabel(-1))
+        assertEquals("00:09", timeLabel(9999))
+        assertEquals("1:01:01", timeLabel(3661000))
+    }
+
+    @Test fun timelinePreviewsThenCommitsOrCancels() {
+        val player =
+            mock<ExoPlayer> {
+                on { videoSize }.thenReturn(VideoSize(1920, 1920))
+                on { currentPosition }.thenReturn(20000L)
+                on { duration }.thenReturn(90000L)
+                on { isCurrentMediaItemSeekable }.thenReturn(true)
+            }
+        val s = VrSession(player, VrStore({ null }, { _, _ -> }), "test")
+        s.choose(Mode.Camera)
+        s.handle(KeyEvent.KEYCODE_DPAD_CENTER, false)
+        assertEquals(Transport.Play, s.action)
+        s.handle(KeyEvent.KEYCODE_DPAD_CENTER, false)
+        verify(player).play()
+        s.handle(KeyEvent.KEYCODE_DPAD_UP, true)
+        s.handle(KeyEvent.KEYCODE_DPAD_RIGHT, true)
+        assertEquals(30000L, s.preview)
+        verify(player, never()).seekTo(30000L)
+        s.back()
+        assertNull(s.preview)
+        assertEquals(Mode.Controls, s.mode)
+        s.handle(KeyEvent.KEYCODE_DPAD_UP, true)
+        repeat(2) { s.handle(KeyEvent.KEYCODE_DPAD_RIGHT, true, 26) }
+        assertEquals(90000L, s.preview)
+        s.handle(KeyEvent.KEYCODE_DPAD_LEFT, true, 10)
+        s.handle(KeyEvent.KEYCODE_DPAD_CENTER, false)
+        verify(player).seekTo(60000L)
+        assertNull(s.preview)
+        assertEquals(0.0, s.view.yaw, 0.0)
+        s.handle(KeyEvent.KEYCODE_DPAD_RIGHT, true)
+        s.handle(KeyEvent.KEYCODE_DPAD_CENTER, false)
+        verify(player).seekForward()
+        s.back()
+        assertEquals(Mode.Camera, s.mode)
+    }
+
     @Test fun serverExtractionOnlyAppliesToSphericalSbs() {
         val right = VrView(right = true, yaw = 21.0)
         assertTrue(right.singleEyeEligible())
@@ -155,7 +199,7 @@ class VrTest {
         s.handle(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, false)
         verify(player).seekForward()
         s.handle(KeyEvent.KEYCODE_DPAD_CENTER, false)
-        assertEquals(Mode.Menu, s.mode)
+        assertEquals(Mode.Controls, s.mode)
         s.back()
         s.back()
         assertEquals(Mode.Viewing, s.mode)

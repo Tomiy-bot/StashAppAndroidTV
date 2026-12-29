@@ -71,6 +71,8 @@ internal class VrSession(
     var paired = false
     var extracted by mutableStateOf(false)
     var eyeBlocked by mutableStateOf(false)
+    var action by mutableStateOf(Transport.Play)
+    var preview by mutableStateOf<Long?>(null)
     var selection by mutableIntStateOf(0)
     var activity by mutableIntStateOf(0)
     var format by mutableStateOf(player.videoFormat)
@@ -85,8 +87,8 @@ internal class VrSession(
     var running by mutableStateOf(false)
     private var modified = false
     private var suggested: Guess? = null
-    val enabled get() = mode == Mode.Camera || mode == Mode.Menu || mode == Mode.Viewing
-    val controlling get() = mode == Mode.Camera || mode == Mode.Menu || mode == Mode.Prompt
+    val enabled get() = mode == Mode.Camera || mode == Mode.Controls || mode == Mode.Menu || mode == Mode.Viewing
+    val controlling get() = mode == Mode.Camera || mode == Mode.Controls || mode == Mode.Menu || mode == Mode.Prompt
     val height get() = if (prefs.quality == Quality.Adaptive) adaptive else prefs.quality.height
     val aspect get() = (height * 16 / 9).toDouble() / height
 
@@ -100,6 +102,8 @@ internal class VrSession(
 
     fun change(next: Mode) {
         selection = 0
+        action = Transport.Play
+        preview = null
         motion = Motion()
         running = false
         mode = next
@@ -123,10 +127,30 @@ internal class VrSession(
 
     fun back() {
         when (mode) {
-            Mode.Prompt -> choose(Mode.Normal)
-            Mode.Menu -> choose(Mode.Camera)
-            Mode.Camera -> choose(Mode.Viewing)
-            else -> Unit
+            Mode.Prompt -> {
+                choose(Mode.Normal)
+            }
+
+            Mode.Controls -> {
+                if (preview != null) {
+                    activity++
+                    preview = null
+                } else {
+                    choose(Mode.Camera)
+                }
+            }
+
+            Mode.Menu -> {
+                choose(Mode.Camera)
+            }
+
+            Mode.Camera -> {
+                choose(Mode.Viewing)
+            }
+
+            else -> {
+                Unit
+            }
         }
     }
 
@@ -154,11 +178,17 @@ internal class VrSession(
             }
 
             KeyEvent.KEYCODE_MEDIA_REWIND -> {
-                if (!down) player.seekBack()
+                if (!down) {
+                    preview = null
+                    player.seekBack()
+                }
             }
 
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
-                if (!down) player.seekForward()
+                if (!down) {
+                    preview = null
+                    player.seekForward()
+                }
             }
 
             KeyEvent.KEYCODE_MENU -> {
@@ -167,7 +197,11 @@ internal class VrSession(
 
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                 if (!down) {
-                    if (mode == Mode.Camera) choose(Mode.Menu) else rows()[selection].apply(1)
+                    when (mode) {
+                        Mode.Camera -> choose(Mode.Controls)
+                        Mode.Controls -> activateTransport()
+                        else -> rows()[selection].apply(1)
+                    }
                 }
             }
 
@@ -176,7 +210,9 @@ internal class VrSession(
             -> {
                 val horizontal = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
                 val delta = if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_UP) -1 else 1
-                if (mode == Mode.Camera) {
+                if (mode == Mode.Controls) {
+                    if (down) navigateTransport(horizontal, delta, repeats)
+                } else if (mode == Mode.Camera) {
                     if (down && repeats == 0) {
                         val nudge = prefs.sensitivity * .35 * 100 / view.zoom
                         view =

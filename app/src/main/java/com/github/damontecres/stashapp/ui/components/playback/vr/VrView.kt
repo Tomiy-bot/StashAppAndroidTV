@@ -30,7 +30,7 @@ enum class Quality(
     UHD(2160),
 }
 
-enum class Mode { Normal, Prompt, Camera, Menu, Viewing }
+enum class Mode { Normal, Prompt, Camera, Controls, Menu, Viewing }
 
 @Serializable
 data class Defaults(
@@ -39,7 +39,7 @@ data class Defaults(
     val detection: Detection = Detection.Ask,
     val sensitivity: Int = 3,
     val inverted: Boolean = false,
-    val quality: Quality = Quality.Adaptive,
+    val quality: Quality = Quality.UHD,
     val fov: Int = 90,
     val right: Boolean = false,
 )
