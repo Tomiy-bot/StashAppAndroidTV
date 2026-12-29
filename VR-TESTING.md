@@ -1,6 +1,6 @@
 # VR Flat Mode verification
 
-Test date 2026-12-29. Base revision a7038f71. This was a Linux host build with JDK 25, Gradle 9.9.3, API 37.1 and build tools 37. No authorized ADB targets appeared. The requested local footage directories were absent. All video tests used synthetic media outside the checkout.
+Test date 2026-12-29. Base revision a7038f71. This was a Linux host build with JDK 25, Gradle 9.9.3, API 37.1 and build tools 37. The initial host checks ran without an ADB target. A subsequent run used an authorized Stick. The requested local footage directories were absent. All video tests used synthetic media outside the checkout.
 
 ## Host results
 
@@ -24,9 +24,21 @@ All generated grid clips were 4 s at 25 fps, 8-bit yuv420p without audio. Layout
 | 360 TB | HEVC | 2160×2160 | 7.09 |
 | Flat | AVC | 1920×1080 | 1.73 |
 
+## Stick 4K Max, first generation (AFTKA, API 28)
+
+Installed the universal debug APK alongside the release app on 2026-12-29. A temporary Android instrumentation package exercised the installed VR surface, camera session, panel, Media3 and ordinary player surface in RootActivity using local calibration clips. No Stash connection was used. The first run exposed reversed Top-Bottom eyes. Revision 4323138f converts the top-left packing coordinates to GL coordinates before the SurfaceTexture matrix. The repeat run passed in 37.5 seconds.
+
+| Input | MediaTek OMX decoder | Latched fps / source fps | Decoder drops | Process PSS (KiB) |
+| --- | --- | --- | --- | --- |
+| 2160×1080 VR180 SBS | AVC | 24 / 25 | 0 | 210546 |
+| 2160×2160 VR360 TB | HEVC | 24 / 25 | 0 | 217902 |
+| 3840×2160 stress, 35.13 Mbps | HEVC | 29 / 30 | 5 | 214687 |
+
+These are snapshots from short looping clips, each sampled after 7.2 seconds at a 1080p GL target. The two-second FPS estimate rounds down. The device used OMX.MTK.VIDEO.DECODER.AVC and OMX.MTK.VIDEO.DECODER.HEVC. The test read only synthetic surface colors in memory. Blue minus red averaged +75 on the left and −82 on the right for both stereo layouts. Simulated remote events moved yaw by 24.16° while the paused position stayed at 2891 ms. Panel zoom and reset passed. A seek to 500 ms followed by resume advanced to 1089 ms. Switching to flat playback removed the VR surface and the playhead reached 1833 ms.
+
 ## Device verification still required
 
-The host checks bypass Android MediaCodec, SurfaceTexture lifecycle, Compose focus and real networking. No device FPS, dropped-frame, memory, decoder, thermal or stability results are available. The first-generation Stick 4K Max and the Cube both need the following checks.
+The Stick run bypassed server login, the normal More menu and physical remote dispatch. Long-term stability, temperature, actual library formats and network behavior remain unverified. The Cube has not been tested. Use the following checklist for a full end-to-end pass.
 
 1. Install the universal APK, connect to Stash, and open the blue left-eye grid. Confirm that the red eye appears only after changing eyes. Check the center circle, vertical direction, side edges and the 360° seam. Try both a tap and a sustained hold.
 2. Pause, pan, zoom, reset and save. Seek in both directions. Check subtitles, audio sync and playback speed with a local sound-and-caption sample. Use Back, ordinary controls and Disable VR. Check an ordinary movie and confirm Stash tracking.
