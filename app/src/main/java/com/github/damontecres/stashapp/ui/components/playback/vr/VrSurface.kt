@@ -107,6 +107,8 @@ void main() {
     }
     vec2 uv = clamp(.5 + p * vec2(1., -1.), margin, 1. - margin);
     uv = eye.xy + uv * eye.zw;
+    // Packing uses a top-left origin. SurfaceTexture expects GL coordinates before its crop/flip.
+    uv.y = 1. - uv.y;
     gl_FragColor = texture2D(video, (transform * vec4(uv, 0., 1.)).xy);
 }
 """
