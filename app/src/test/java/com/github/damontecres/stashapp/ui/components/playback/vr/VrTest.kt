@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import com.github.damontecres.stashapp.playback.compatibleStream
+import com.github.damontecres.stashapp.ui.components.playback.SpriteData
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,8 +16,24 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.time.Duration.Companion.seconds
 
 class VrTest {
+    @Test fun timelineUsesOriginalEyeAndExactCueBoundaries() {
+        val first = SpriteData(0.seconds, 6.seconds, "sheet", 0, 0, 160, 80)
+        val second = first.copy(start = 6.seconds, end = 12.seconds, x = 160)
+        val tiles = listOf(first, second)
+        val v = VrView()
+        assertEquals(first.copy(w = 80), previewTile(tiles, v, 5999, 12000))
+        assertEquals(second.copy(w = 80, x = 240), previewTile(tiles, v.copy(right = true), 6000, 12000))
+        assertEquals(second.copy(w = 80), previewTile(tiles, v.copy(right = true, swap = true), 12000, 12000))
+        assertEquals(first.copy(y = 40, h = 40), previewTile(tiles, v.copy(packing = Packing.TB, swap = true), 0, 12000))
+        assertEquals(first, previewTile(tiles, v.copy(packing = Packing.Mono), 0, 12000))
+        assertNull(previewTile(emptyList(), v, 0, 12000))
+        assertNull(previewTile(listOf(first), v, 7000, 12000))
+        assertNull(previewTile(tiles, v, 0, -1))
+    }
+
     @Test fun uhdDefaultsAndTimelineLabels() {
         assertEquals(Quality.UHD, Defaults().quality)
         assertEquals(com.github.damontecres.stashapp.playback.EyeCodec.Auto, Defaults().eyeCodec)

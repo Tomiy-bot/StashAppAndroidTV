@@ -34,6 +34,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.github.damontecres.stashapp.R
+import com.github.damontecres.stashapp.ui.components.playback.SpriteData
 import kotlinx.coroutines.delay
 
 internal enum class Transport { Rewind, Play, Forward, ZoomOut, ZoomIn, Reset, Settings, Exit }
@@ -117,7 +118,10 @@ internal fun VrSession.activateTransport() {
 
 @Composable
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-internal fun TransportBar(session: VrSession) {
+internal fun TransportBar(
+    session: VrSession,
+    sprites: List<SpriteData>,
+) {
     val player = session.player
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -158,31 +162,51 @@ internal fun TransportBar(session: VrSession) {
         ) {
             Row(
                 Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(timeLabel(target ?: position), color = if (target != null) colors.primary else Color.White, style = type.titleMedium)
-                Canvas(Modifier.weight(1f).height(32.dp)) {
-                    val y = size.height / 2
+                Box(Modifier.height(32.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        timeLabel(target ?: position),
+                        color =
+                            if (target !=
+                                null
+                            ) {
+                                colors.primary
+                            } else {
+                                Color.White
+                            },
+                        style = type.titleMedium,
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    if (target != null && duration > 0) {
+                        TimelinePreview(sprites, session.view, target, duration)
+                    }
+                    Canvas(Modifier.fillMaxWidth().height(32.dp)) {
+                        val y = size.height / 2
 
-                    fun x(ms: Long) = if (duration > 0) size.width * (ms.toFloat() / duration).coerceIn(0f, 1f) else 0f
-                    val thickness = if (target != null) 7.dp.toPx() else 4.dp.toPx()
+                        fun x(ms: Long) = if (duration > 0) size.width * (ms.toFloat() / duration).coerceIn(0f, 1f) else 0f
+                        val thickness = if (target != null) 7.dp.toPx() else 4.dp.toPx()
 
-                    fun track(
-                        length: Float,
-                        color: Color,
-                    ) = drawLine(color, Offset(0f, y), Offset(length, y), thickness, StrokeCap.Round)
-                    track(size.width, Color.White.copy(alpha = .24f))
-                    track(x(buffered), Color.White.copy(alpha = .46f))
-                    track(x(position), colors.primary)
-                    drawCircle(colors.primary, 5.dp.toPx(), Offset(x(position), y))
-                    if (target != null) {
-                        val point = Offset(x(target), y)
-                        drawCircle(Color.White, 11.dp.toPx(), point)
-                        drawCircle(colors.primary, 7.dp.toPx(), point)
+                        fun track(
+                            length: Float,
+                            color: Color,
+                        ) = drawLine(color, Offset(0f, y), Offset(length, y), thickness, StrokeCap.Round)
+                        track(size.width, Color.White.copy(alpha = .24f))
+                        track(x(buffered), Color.White.copy(alpha = .46f))
+                        track(x(position), colors.primary)
+                        drawCircle(colors.primary, 5.dp.toPx(), Offset(x(position), y))
+                        if (target != null) {
+                            val point = Offset(x(target), y)
+                            drawCircle(Color.White, 11.dp.toPx(), point)
+                            drawCircle(colors.primary, 7.dp.toPx(), point)
+                        }
                     }
                 }
-                Text(timeLabel(duration), color = Color.White, style = type.titleMedium)
+                Box(Modifier.height(32.dp), contentAlignment = Alignment.Center) {
+                    Text(timeLabel(duration), color = Color.White, style = type.titleMedium)
+                }
             }
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 10.dp),

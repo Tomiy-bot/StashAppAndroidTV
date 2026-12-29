@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.github.damontecres.stashapp.ui.components.playback.SpriteData
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -108,10 +109,11 @@ internal fun VrSession.rows(): List<Option> =
 internal fun VrPanel(
     session: VrSession,
     decoder: String?,
+    sprites: List<SpriteData>,
 ) {
     PerformanceOverlay(session, decoder)
     if (session.mode == Mode.Controls) {
-        TransportBar(session)
+        TransportBar(session, sprites)
         return
     }
     if (session.mode == Mode.Camera || session.mode == Mode.Viewing) {

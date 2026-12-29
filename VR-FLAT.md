@@ -22,13 +22,13 @@ Open a VR180 side-by-side scene. Accept the prompt or open the playback controls
 | --- | --- |
 | D-pad | Tap to nudge. Hold to accelerate. Release to slow down. Works on a paused image. |
 | OK | Open the playback bar with Play/Pause selected. Left/Right moves between actions and OK activates the selected button. |
-| Up from the bar | Focus the timeline. Left/Right previews a new time. OK jumps. Back or Down cancels. |
+| Up from the bar | Focus the timeline. Left/Right previews a new time and thumbnail. OK jumps. Back or Down cancels. |
 | Menu | Open VR settings. Up/Down selects a setting, Left/Right adjusts it and OK activates it. |
 | Play/Pause | Toggle playback |
 | Rewind / Fast Forward | Seek by the player's configured intervals |
 | Back | Leave camera control while keeping the projected view. Ordinary playback keys work again. Open More to re-enter. |
 
-The playback bar shows elapsed time, total duration, played and buffered progress. Use the rewind and forward buttons for the configured intervals. On the timeline, tap for 10-second steps or hold to increase steps to 30 and then 60 seconds. Only OK commits the preview. Paused playback stays paused. The bar returns to the camera after 10 seconds of inactivity and discards any pending jump. Seeking requires a seekable item with a known duration.
+The playback bar shows elapsed time, total duration, played and buffered progress. Use the rewind and forward buttons for the configured intervals. On the timeline, tap for 10-second steps or hold to increase steps to 30 and then 60 seconds. Stash supplies thumbnails at intervals. The preview follows the cursor and shows the selected eye from the original frame, independent of camera tilt and zoom. Missing thumbnails and marker playlists use the time readout alone. Only OK commits the preview. Paused playback stays paused. The bar returns to the camera after 10 seconds of inactivity and discards any pending jump. Seeking requires a seekable item with a known duration.
 
 Select **VR settings** on the bar for the full panel, including on remotes without Menu. Adjust **Zoom** with left/right. **Reset view** centers the camera and returns zoom to 100%. **Save current view** creates a bookmark independent of the last position. **Restore saved view** recalls it. Back from the panel or 12 seconds of inactivity returns to the camera. **Disable VR • Normal playback** restores the ordinary player surface and remembers that choice for this scene.
 

@@ -1155,7 +1155,7 @@ fun PlaybackPageContent(
                 )
             }
         }
-        if (vr != null) VrPanel(vr, videoDecoder)
+        if (vr != null) VrPanel(vr, videoDecoder, if (isMarkerPlaylist) emptyList() else spriteImageLoaded)
         AnimatedVisibility(showSceneDetails && scene != null) {
             LaunchedEffect(Unit) {
                 playingBeforeDialog = player.isPlaying

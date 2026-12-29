@@ -151,3 +151,7 @@ With a looping synthetic 2160 × 1080 AVC 60 fps clip, no controls visible and a
 A preliminary run stopped in Android's RenderThread while allocating a hardware bitmap (fence wait failure). The paired runs completed. These samples measure new textures latched, not display scanout or sustained throughput. Loop boundaries, background work and GPU load can affect results. No AV1 server stream was involved in this comparison.
 
 The graded 128 × 72 mesh passed a host GLES2 gradient test of 893,711 rays at 61 pitches from −60° to +60° and a JVM triangle-centre longitude check at 58°. The fast path covers bounded spherical VR180 with lens correction set to zero.
+
+### VR timeline thumbnails
+
+On the AFTKA, a 1440 × 720 synthetic sheet used 160 × 80 stereo tiles in the first and last grid cells. Pixel checks on the synthetic test window verified the first left-eye tile, the last left-eye tile and the last right-eye tile. Scrubbing from 1.3 to 11.3 seconds held playback at 1.3 seconds until OK. The focused remote test also passed cancellation and auto-hide. The device test supplied synthetic cue data directly. Real Stash VTT metadata was checked separately without displaying private images. JVM tests cover exact cue boundaries, the duration endpoint, mono, swapped eyes, top-bottom and missing cues.
