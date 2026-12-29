@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -16,7 +17,6 @@ import com.github.damontecres.stashapp.ui.components.TitleValueText
 import com.github.damontecres.stashapp.ui.components.UpdatedTimestamp
 import com.github.damontecres.stashapp.util.bitRateString
 import com.github.damontecres.stashapp.views.formatBytes
-import java.util.Locale
 
 @Composable
 fun SceneDetailsFooter(
@@ -63,7 +63,7 @@ fun SceneDetailsFooter(
             item {
                 TitleValueText(
                     stringResource(R.string.stashapp_framerate),
-                    String.format(Locale.getDefault(), "%.2f", file.frame_rate),
+                    String.format(LocalConfiguration.current.locales[0], "%.2f", file.frame_rate),
                 )
             }
             item {

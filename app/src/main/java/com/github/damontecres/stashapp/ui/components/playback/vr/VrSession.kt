@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -219,7 +220,7 @@ internal fun rememberVr(
     val session =
         remember(player, server, scene.id) {
             val prefs = context.getSharedPreferences("vr-flat", Context.MODE_PRIVATE)
-            val store = VrStore({ prefs.getString(it, null) }, { k, v -> prefs.edit().putString(k, v).apply() })
+            val store = VrStore({ prefs.getString(it, null) }, { k, v -> prefs.edit { putString(k, v) } })
             VrSession(player, store, "$server|${scene.id}")
         }
     DisposableEffect(session, owner) {

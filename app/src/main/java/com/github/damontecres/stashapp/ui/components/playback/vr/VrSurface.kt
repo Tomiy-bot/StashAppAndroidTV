@@ -131,6 +131,7 @@ private fun linkProgram(): Int {
 }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@android.annotation.SuppressLint("ViewConstructor") // Created by AndroidView with a live player, never inflated from XML.
 internal class VrSurface(
     context: Context,
     private val player: ExoPlayer,
@@ -254,7 +255,7 @@ internal class VrSurface(
                 previous?.release()
             }
         } catch (e: RuntimeException) {
-            android.util.Log.e("VR", "Projection initialization failed", e)
+            timber.log.Timber.e(e, "VR projection initialization failed")
             post { if (!closed) fail() }
         }
     }
