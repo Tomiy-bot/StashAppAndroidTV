@@ -116,6 +116,7 @@ internal fun VrSession.activateTransport() {
 }
 
 @Composable
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal fun TransportBar(session: VrSession) {
     val player = session.player
     val colors = MaterialTheme.colorScheme
